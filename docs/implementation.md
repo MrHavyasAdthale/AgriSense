@@ -22,8 +22,8 @@ flowchart LR
 | Phase | Name | Status |
 | --- | --- | --- |
 | 0 | Setup | Done (PR 1) |
-| 1 | Load and clean the data | Partly done: downloader, license rules and Q&A/PDF loaders exist (PR 1) |
-| 2 | Chunking | Partly done: topic, Q&A and PDF chunking exist (PR 1) |
+| 1 | Load and clean the data | Done: `python -m pipeline.clean`, 16 datasets cleaned (P1.1) |
+| 2 | Chunking | In progress: structure-aware chunking, `python -m pipeline.chunk` (P2.2) |
 | 3 | Embeddings and vector database | Partly done: ChromaDB upsert works; full embedding run not yet done |
 | 4 | Retrieval | Not started |
 | 5 | Generation with Groq | Not started |
@@ -142,19 +142,42 @@ cleaned and loaded into the right store, reproducibly.
 **Goal:** knowledge text split into pieces that are small enough to embed
 and retrieve precisely, but complete enough to answer a question alone.
 
+**Strategy (chosen in P2.1): structure-aware chunking.** Each kind of source
+gets its own rule, sized to what the free embedding models can read:
+`all-MiniLM-L6-v2` reads only the first 256 tokens (about 1,000 English
+characters) and the multilingual MiniLM only 128 tokens (about 400 characters of
+Indic text); anything longer is silently ignored. Five chunks must also fit the
+Groq prompt budget (about 2,500 tokens), so a chunk is at most about 1,000
+characters. Numbers (prices, yield, soil, crop recommendation, image indexes)
+are **not** chunked: they stay as tables and are looked up by crop, state and
+date filters, because vector search is poor at matching numbers.
+
+| Source | Rule | Size cap |
+| --- | --- | --- |
+| Short Q&A (crop-disease-qa, KisanVaani, most agrillm/afriadapt) | one question + answer pair = one chunk, embedded as `Q: … A: …` | 1,000 chars |
+| Long Q&A (agriground, long agrillm/afriadapt answers) | split the answer at paragraph, then sentence breaks; about 100 chars of overlap; the question is repeated at the top of every piece; pieces share a `parent_id` | 1,000 chars |
+| Indian-language Q&A (multilingual set) | same as long Q&A | 400 chars |
+| CIB&RC pesticide PDF (a table) | rows grouped under their product heading; a chunk never spans two products; `official = true` | 600 chars |
+| ICAR biopesticide PDF (prose) | split by section heading, paragraphs packed, page number kept; `official = true` | 800 chars |
+| Curated notes (`knowledge/docs`) | split by `## topic`, then paragraphs packed | 800 chars |
+
 **Tasks**
 
-- Curated notes: split by `## topic` (symptoms, treatment, prevention, nutrition, rotation, irrigation), then pack paragraphs to about 800 characters.
-- Q&A datasets: one question + answer pair per chunk, capped at 2,000 characters.
-- PDFs: per page, about 800 characters, keeping the page number.
-- Metadata on every chunk: crop, disease, topic, language, source, source URL, license, `may_contain_dose`, `official`.
-- Stable chunk IDs so re-runs update instead of duplicating.
-- Generate the bundled offline disease info JSON from the same chunks, one entry per disease-model label (spec 3.6).
+- `python -m pipeline.chunk` reads `data/processed/qa_*.parquet`, `knowledge/docs/*.md` and `data/reference_docs/*.pdf`, applies the rules above and writes `data/processed/chunks/<source>.parquet`, `chunks_core.parquet`, `disease_info.json` and `_chunk_report.md`.
+- Clean the text first: strip agrillm prompt boilerplate (`### QUESTION:` wrappers) and empty `<think>` blocks.
+- Drop off-topic rows (no farming words) from afriadapt and agriground before chunking.
+- Tag crop (from `pipeline/crop_vocab.yaml`) and disease from the text where the source has no crop column, so Phase 4's crop filter covers every source.
+- Metadata on every chunk: `chunk_id`, `parent_id`, `chunk_no`, `n_chunks`, crop, disease, topic, language, region, source, license, `may_contain_dose` (recomputed per chunk), `official`, page, `core`.
+- Stable chunk IDs = hash(source + row key + chunk number), so re-runs update instead of duplicating.
+- **Core index for deploy (about 45k chunks, fits Render's 512 MB):** all of crop-disease-qa, KisanVaani, the multilingual set, both PDFs and the curated notes, plus the India-related part of agriground (NC, demo only) and up to 15k crop-tagged agrillm turns with near-duplicate questions removed. afriadapt stays out of the core until its license is confirmed. The full index (about 390k chunks) is for local use.
+- Generate the bundled offline disease info JSON, one entry per disease-model label (spec 3.6), from crop-disease-qa.
 
 **Exit criteria**
 
 - No chunk over its size cap; no empty chunk; every chunk has all required metadata.
 - Running chunking twice gives identical IDs and counts.
+- No CIB&RC chunk mixes two products.
+- The core index is at most 50k chunks.
 - Every label the F6 model can output has an offline disease info entry (test fails otherwise).
 
 ## Phase 3: Embeddings and vector database

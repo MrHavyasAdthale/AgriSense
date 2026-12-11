@@ -1,0 +1,109 @@
+"""Phase 2 chunking tests (rules from docs/implementation.md, Phase 2)."""
+import json
+
+import pandas as pd
+import pytest
+
+from pipeline import chunk
+from pipeline.clean import main as clean_main  # noqa: F401  (keeps the import path honest)
+
+QA_COLS = ["question", "answer", "crop", "disease", "topic", "language", "region", "source", "license",
+           "may_contain_dose"]
+
+
+def qa(rows, **defaults):
+    base = dict(crop=None, disease=None, topic=None, language="en", region=None, source="s", license="l",
+                may_contain_dose=False)
+    return pd.DataFrame([{**base, **defaults, **r} for r in rows], columns=QA_COLS)
+
+
+LONG = " ".join(f"Sentence {i} explains how to manage fall armyworm in maize with scouting and traps." for i in range(60))
+
+
+@pytest.fixture
+def data(tmp_path, monkeypatch):
+    d = tmp_path / "data"
+    p = d / "processed"
+    p.mkdir(parents=True)
+    qa([{"question": "What causes early blight?", "answer": "Alternaria solani fungus.", "crop": "tomato",
+         "disease": "early blight"}]).to_parquet(p / "qa_crop_disease.parquet")
+    qa([{"question": "How do I control aphids on okra?", "answer": "Spray neem oil 5 ml per litre."}]).to_parquet(
+        p / "qa_kisanvaani.parquet")
+    qa([{"question": "Kharif maize in Telangana: armyworm?", "answer": LONG},
+        {"question": "What is SCSS?", "answer": "A CSS preprocessor."}]).to_parquet(p / "qa_agriground.parquet")
+    qa([{"question": "Develop a comprehensive answer. ### QUESTION: When to sow wheat? ### ANSWER:",
+         "answer": "In November."}]).to_parquet(p / "qa_agrillm.parquet")
+    qa([{"question": "धान की पत्तियाँ पीली क्यों हैं?", "answer": "नाइट्रोजन की कमी। " * 60, "crop": "rice",
+         "language": "hi"}]).to_parquet(p / "qa_multilingual.parquet")
+    (d / "reference_docs").mkdir()
+    (d / "reference_docs" / chunk.PDFS["cibrc_pdf"]["file"]).write_bytes(b"%PDF fake")
+    pages = [(1, "1. ACEPHATE 75% SP\nCotton Aphid 292 g a.i./ha 15 days\nRice Leaf folder 500 g a.i./ha 20 days\n"
+                 "2. IMIDACLOPRID 17.8% SL\nCotton Jassid 25 g a.i./ha 40 days")]
+    monkeypatch.setattr(chunk, "read_pdf_pages", lambda path: pages)
+    return d
+
+
+def run(data, tmp_path, *extra):
+    out = tmp_path / "chunks"
+    assert chunk.main(["--data-dir", str(data), "--out-dir", str(out), *extra]) == 0
+    return out
+
+
+def test_split_text_caps_and_overlap():
+    pieces = chunk.split_text(LONG, 400)
+    assert len(pieces) > 1 and all(len(p) <= 400 for p in pieces)
+    assert pieces[1].startswith("…")  # overlap carried from the previous piece
+
+
+def test_ec_chk_rules(data, tmp_path):
+    out = run(data, tmp_path)
+    short = pd.read_parquet(out / "qa_crop_disease.parquet")
+    assert len(short) == 1 and short["text"].iloc[0] == "Q: What causes early blight?\nA: Alternaria solani fungus."
+
+    kv = pd.read_parquet(out / "qa_kisanvaani.parquet").iloc[0]
+    assert kv["crop"] == "okra" and kv["may_contain_dose"]  # tagged from text, dose recomputed
+
+    ag = pd.read_parquet(out / "qa_agriground.parquet")
+    assert set(ag["question"]) == {"Kharif maize in Telangana: armyworm?"}  # off-topic SCSS row dropped
+    assert len(ag) > 1 and (ag["chars"] <= chunk.ENGLISH_MAX).all()
+    assert ag["text"].str.startswith("Q: Kharif maize in Telangana").all() and ag["parent_id"].nunique() == 1
+    assert ag["core"].all()  # India-related
+
+    assert pd.read_parquet(out / "qa_agrillm.parquet")["question"].iloc[0] == "When to sow wheat?"
+    ml = pd.read_parquet(out / "qa_multilingual.parquet")
+    assert len(ml) > 1 and (ml["chars"] <= chunk.INDIC_MAX).all()
+
+    pdf = pd.read_parquet(out / "cibrc_pdf.parquet")
+    assert pdf["official"].all()
+    for text in pdf["text"]:  # a chunk never mixes two products
+        assert ("ACEPHATE" in text) != ("IMIDACLOPRID" in text)
+
+    notes = pd.read_parquet(out / "curated_notes.parquet")
+    assert len(notes) and (notes["chars"] <= chunk.PROSE_MAX).all()
+
+    core = pd.read_parquet(out / "chunks_core.parquet")
+    assert core["core"].all() and len(core) <= chunk.CORE_LIMIT
+    for p in out.glob("*.parquet"):
+        df = pd.read_parquet(p)
+        assert df["text"].str.len().gt(0).all() and df["chunk_id"].is_unique
+        assert df[["source", "license", "language"]].notna().all().all()
+    report = (out / "_chunk_report.md").read_text(encoding="utf-8")
+    assert "Total chunks" in report and "```" in report
+
+
+def test_ec_chk_ids_are_stable(data, tmp_path):
+    a = pd.read_parquet(run(data, tmp_path / "a") / "qa_agriground.parquet")
+    b = pd.read_parquet(run(data, tmp_path / "b") / "qa_agriground.parquet")
+    assert a["chunk_id"].tolist() == b["chunk_id"].tolist()
+
+
+def test_disease_info(data, tmp_path):
+    raw = data / "ixrbhii__crop-disease-qa"
+    raw.mkdir()
+    pd.DataFrame({"crop": ["Tomato", "Tomato"], "disease": ["Early Blight"] * 2,
+                  "model_label_name": ["Tomato___Early_blight"] * 2, "category": ["symptoms", "treatment"],
+                  "answer": ["Target-like rings.", "Remove lower leaves."]}).to_parquet(raw / "train.parquet")
+    out = run(data, tmp_path, "--only", "disease_info")
+    info = json.loads((out / "disease_info.json").read_text(encoding="utf-8"))
+    assert info["Tomato___Early_blight"]["crop"] == "tomato"
+    assert set(info["Tomato___Early_blight"]["sections"]) == {"symptoms", "treatment"}

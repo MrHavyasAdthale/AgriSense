@@ -15,6 +15,12 @@ simulator/devices.local.json
 # Data: downloaded and processed datasets stay out of git
 /data/*
 !/data/README.md
+!/data/raw/
+!/data/processed/
+/data/raw/*
+/data/processed/*
+!/data/raw/.gitkeep
+!/data/processed/.gitkeep
 backend/uploads/
 
 # Flutter

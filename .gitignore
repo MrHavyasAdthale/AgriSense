@@ -6,12 +6,15 @@ venv/
 .pytest_cache/
 *.egg-info/
 
-# Env and secrets
+# Env and secrets (spec N7): never commit real keys
 .env
+.env.*
+!.env.example
 simulator/devices.local.json
 
-# Data
-/data/
+# Data: downloaded and processed datasets stay out of git
+/data/*
+!/data/README.md
 backend/uploads/
 
 # Flutter

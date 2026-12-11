@@ -98,6 +98,19 @@ used for advice, and the device shows "check sensor" (guardrail G4).
 
 ## Development
 
+One Python virtual environment for everything (Python 3.12 or newer):
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate            # Windows (PowerShell: .venv\Scripts\Activate.ps1)
+source .venv/bin/activate          # macOS / Linux
+pip install -r requirements.txt    # API, simulator, data tools
+pip install -r requirements-ml.txt # optional: embeddings, image datasets
+pytest                             # quick setup check (folders, .gitignore, installs)
+```
+
+Component tests:
+
 ```bash
 # Backend tests need a PostGIS database
 docker run -d --name agri-testdb -e POSTGRES_USER=agrisense -e POSTGRES_PASSWORD=agrisense \

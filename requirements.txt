@@ -1,0 +1,16 @@
+# Everything needed to develop and test AgriSense in one Python virtual environment.
+#   python -m venv .venv
+#   .venv/Scripts/activate        (Windows)   or   source .venv/bin/activate
+#   pip install -r requirements.txt
+#
+# Each component also has its own requirements file, used by its Docker image.
+-r backend/requirements-dev.txt
+-r simulator/requirements.txt
+
+# Data loading, cleaning, chunking (Phases 1-2)
+PyYAML==6.0.4
+pandas==3.1.2
+pyarrow==26.0.1
+pypdf==7.3.1
+huggingface_hub==2.7.0
+chromadb-client==1.5.9

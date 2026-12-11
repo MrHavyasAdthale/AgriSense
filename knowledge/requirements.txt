@@ -1,3 +1,6 @@
 chromadb-client==1.5.9
 sentence-transformers==6.3.0
 PyYAML==6.0.4
+pandas==3.1.2
+pyarrow==26.0.1
+pypdf==7.3.1

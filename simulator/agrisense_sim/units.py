@@ -61,8 +61,11 @@ class CameraUnit:
     rng: random.Random = field(default_factory=random.Random)
 
     def images(self, subfolder: str | None = None) -> list[Path]:
+        """Real photos if any are present, otherwise the generated placeholders."""
         folder = self.image_dir / subfolder if subfolder else self.image_dir
-        return sorted(p for p in folder.rglob("*") if p.suffix.lower() in IMAGE_SUFFIXES)
+        found = sorted(p for p in folder.rglob("*") if p.suffix.lower() in IMAGE_SUFFIXES)
+        real = [p for p in found if not p.name.startswith("placeholder_")]
+        return real or found
 
     def pick_image(self, subfolder: str | None = None) -> Path | None:
         candidates = self.images(subfolder)

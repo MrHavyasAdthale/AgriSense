@@ -92,11 +92,12 @@ services:
   kb-ingest:
     build: ./knowledge
     profiles: ["tools"]
-    command: ["--host", "chroma", "--port", "8000"]
+    command: ["--host", "chroma", "--port", "8000", "--data-dir", "/data"]
     depends_on:
       - chroma
     volumes:
       - hfmodels:/models
+      - ./data:/data:ro   # datasets downloaded by datasets/download_datasets.py
 
 volumes:
   pgdata:

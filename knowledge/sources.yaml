@@ -1,0 +1,44 @@
+# External knowledge sources loaded into ChromaDB "agri_knowledge" (spec 3.6).
+# Download them first:  python datasets/download_datasets.py --only <repo_id> ...
+# Every chunk keeps its source name, URL and license so the app can always name
+# its source (spec N11).
+#
+# nc: true  = non-commercial license. Skipped unless ingest.py --include-nc.
+
+datasets:
+  - repo_id: KisanVaani/agriculture-qa-english-only
+    license: Apache-2.0
+    question: question
+    answer: answers
+    crop: general
+    topic: general_qa
+
+  - repo_id: ixrbhii/crop-disease-qa
+    license: CC-BY-4.0
+    question: question
+    answer: answer
+    crop_column: crop
+    disease_column: disease
+    topic_column: category
+    topic_map:
+      disease_identification: symptoms
+      disease_management: treatment
+      prevention: prevention
+
+  - repo_id: Jainamshahhh/agriground
+    license: CC-BY-NC-SA-4.0
+    nc: true
+    question: question
+    answer: answer
+    crop: general
+    topic: general_qa
+
+pdfs:
+  - file: reference_docs/CIBRC_major_uses_of_pesticides_2024.pdf
+    title: "CIB&RC: Major uses of pesticides (insecticides and bio-insecticides), as on 31.03.2024"
+    source: Central Insecticides Board & Registration Committee (PPQS, Govt. of India)
+    source_url: https://ppqs.gov.in/sites/default/files/major_uses_of_pesticides_insecticides_bio_insecticides_as_on_31.03.2024.pdf
+    license: Government of India publication
+    crop: general
+    topic: pesticide_registry
+    official: true

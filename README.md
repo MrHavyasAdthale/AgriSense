@@ -18,7 +18,8 @@ produce is labeled **Simulated** in the app.
 | --- | --- |
 | `backend/` | FastAPI API, PostgreSQL + PostGIS models for every entity in the spec, MQTT listener, HTTP fallback, seed script |
 | `simulator/` | Python field robot simulator: soil sensor units and pest camera units |
-| `knowledge/` | Agronomy knowledge base (Markdown with sources) and the ChromaDB ingestion script |
+| `knowledge/` | Agronomy knowledge base (Markdown with sources, Hugging Face Q&A sets, CIB&RC PDF) and the ChromaDB ingestion script |
+| `datasets/` | Manifest of every dataset we use, with licenses and phases, and the downloader (data goes to git-ignored `data/`) |
 | `mobile/` | Flutter app (Riverpod, Material 3, English/Telugu/Hindi strings) |
 | `mosquitto/` | MQTT broker config |
 
@@ -37,11 +38,18 @@ docker compose --profile sim up -d simulator camera   # start the simulated robo
 - Health: http://localhost:8000/health
 - Latest reading for a plot: http://localhost:8000/api/plots/PLOT-001/readings/latest
 
-Load the knowledge base into ChromaDB (downloads a small free embedding model the first time):
+Download the open datasets (about 750 MB, see `datasets/README.md`) and load
+the knowledge base into ChromaDB (downloads a small free embedding model the
+first time):
 
 ```bash
+pip install -U huggingface_hub
+python datasets/download_datasets.py
 docker compose --profile tools run --rm kb-ingest
 ```
+
+For real leaf photos in the camera simulator:
+`cd simulator && pip install datasets pillow && python tools/fetch_leaf_images.py`.
 
 ### Run the app
 

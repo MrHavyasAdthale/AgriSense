@@ -1,6 +1,6 @@
 # Heavier, optional: embeddings, image datasets, model work (Phases 3+).
 #   pip install -r requirements-ml.txt
 -r requirements.txt
-sentence-transformers[onnx]==6.3.0  # [onnx]: optional faster CPU backend (pipeline.embed --backend onnx)
+sentence-transformers==6.3.0
 datasets==5.2.0
 pillow==13.0.0

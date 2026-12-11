@@ -15,6 +15,7 @@ ChromaDB holds knowledge only: no sensor readings or prices (N11).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import sys
@@ -33,15 +34,14 @@ INDIC_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 COLLECTIONS = {"en": ("agri_knowledge", EN_MODEL), "indic": ("agri_knowledge_indic", INDIC_MODEL)}
 LATIN_LANGS = {"en", "sw"}
 BATCH = 500           # spec: embed and upsert in batches of 500
-ENCODE_BATCH = 64
 META_FIELDS = ["parent_id", "chunk_no", "n_chunks", "crop", "disease", "topic", "language", "region", "source",
                "license", "may_contain_dose", "official", "page", "core"]
 
 Embedder = Callable[[list[str]], np.ndarray]
 _MODELS: dict[str, Embedder] = {}
-BACKEND = "torch"   # torch | onnx | onnx-int8 (set by --backend); same model weights, ONNX runs 2-3x faster on CPU
+BACKEND = "torch"
 PROGRESS_EVERY = 5000
-ONNX_INT8_FILE = "onnx/model_qint8_avx512_vnni.onnx"
+ENCODE_BATCH = 32  # measured: 32 beats 64/128 on laptop CPUs
 
 
 def _load(model_name: str):
@@ -49,16 +49,10 @@ def _load(model_name: str):
 
     from sentence_transformers import SentenceTransformer
 
-    threads = max(1, (os.cpu_count() or 2) // 2)  # physical cores; hyper-threads slow BERT down on CPU
-    if BACKEND == "torch":
-        import torch
+    import torch
 
-        torch.set_num_threads(threads)
-        return SentenceTransformer(model_name, device="cpu")
-    kwargs = {"provider": "CPUExecutionProvider"}
-    if BACKEND == "onnx-int8":
-        kwargs["file_name"] = ONNX_INT8_FILE
-    return SentenceTransformer(model_name, device="cpu", backend="onnx", model_kwargs=kwargs)
+    torch.set_num_threads(os.cpu_count() or 1)  # all logical threads: measured fastest on a Ryzen 7840HS
+    return SentenceTransformer(model_name, device="cpu")
 
 
 def get_embedder(model_name: str) -> Embedder:
@@ -156,6 +150,30 @@ def save_vectors(cache_dir: Path, source: str, group: str, ids: list[str], model
 # --- main work -----------------------------------------------------------------------------------
 
 
+SLICE = 20_000
+
+
+def embed_in_slices(cache_dir: Path, source: str, group: str, ids: list[str], texts: list[str],
+                    model: str) -> np.ndarray:
+    """Embeds 20k chunks at a time and saves each slice, so a stopped run resumes mid-source."""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    parts = []
+    for k, start in enumerate(range(0, len(ids), SLICE)):
+        slice_ids = ids[start:start + SLICE]
+        key = hashlib.sha1(("|".join(slice_ids) + model).encode()).hexdigest()[:12]
+        path = cache_dir / f"{source}__{group}.slice{k:03d}.{key}.npy"
+        if path.exists():
+            parts.append(np.load(path))
+            print(f"    slice {k + 1}: reused from cache", flush=True)
+            continue
+        vecs = get_embedder(model)(texts[start:start + SLICE])
+        np.save(path, vecs)
+        parts.append(vecs)
+        print(f"    slice {k + 1}/{(len(ids) + SLICE - 1) // SLICE} saved "
+              f"({min(start + SLICE, len(ids)):,}/{len(ids):,})", flush=True)
+    return np.concatenate(parts) if parts else np.zeros((0, 384), dtype=np.float32)
+
+
 def chunk_files(chunks_dir: Path, only: list[str] | None) -> list[Path]:
     files = [p for p in sorted(chunks_dir.glob("*.parquet")) if p.name != "chunks_core.parquet"]
     return [p for p in files if not only or p.stem in only]
@@ -175,8 +193,10 @@ def embed_source(path: Path, cache_dir: Path, client, rebuilt: set[str], rebuild
         vectors = cached_vectors(cache_dir, path.stem, group, ids, model)
         cached = vectors is not None
         if not cached:
-            vectors = get_embedder(model)(part["text"].tolist())
+            vectors = embed_in_slices(cache_dir, path.stem, group, ids, part["text"].tolist(), model)
             save_vectors(cache_dir, path.stem, group, ids, model, vectors)
+            for f in cache_dir.glob(f"{path.stem}__{group}.slice*"):
+                f.unlink()
         embed_s = time.time() - started
         if client is not None:
             coll = get_collection(client, group, rebuilt, rebuild)
@@ -249,11 +269,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--rebuild", action="store_true", help="delete the collections and rebuild from scratch")
     ap.add_argument("--export-core", action="store_true", help="write data/chroma_core (+ .zip) for hosting")
     ap.add_argument("--max-rows", type=int)
-    ap.add_argument("--backend", choices=["torch", "onnx", "onnx-int8"], default="torch",
-                    help="onnx needs: pip install sentence-transformers[onnx]")
     args = ap.parse_args(argv)
-    global BACKEND
-    BACKEND = args.backend
 
     chunks_dir = args.data_dir / "processed" / "chunks"
     cache_dir = args.data_dir / "processed" / "embeddings"

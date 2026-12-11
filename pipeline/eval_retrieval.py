@@ -14,7 +14,6 @@ from pathlib import Path
 import yaml
 
 from .common import DATA_DIR, HERE
-from . import embed
 from .embed import COLLECTIONS, chroma_client, get_embedder
 
 TOP_K = 5
@@ -49,9 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--host")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--questions", type=Path, default=HERE / "eval_questions.yaml")
-    ap.add_argument("--backend", choices=["torch", "onnx", "onnx-int8"], default="torch")
     args = ap.parse_args(argv)
-    embed.BACKEND = args.backend
     questions = yaml.safe_load(args.questions.read_text(encoding="utf-8"))
     client = chroma_client(args.chroma_path or args.data_dir / "chroma", args.host, args.port)
     results = evaluate(client, questions)

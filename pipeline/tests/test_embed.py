@@ -73,6 +73,16 @@ def test_ec_emb_counts_match_and_cache(data, fake_models):
     assert report["count_check"]["match"]
 
 
+def test_resume_from_slices(data, monkeypatch, fake_models):
+    monkeypatch.setattr(embed, "SLICE", 2)
+    cache = data / "processed" / "embeddings"
+    ids, texts = ["x1", "x2", "x3"], ["a b", "c d", "e f"]
+    first = embed.embed_in_slices(cache, "src", "en", ids, texts, embed.EN_MODEL)
+    calls = len(fake_models)
+    again = embed.embed_in_slices(cache, "src", "en", ids, texts, embed.EN_MODEL)
+    assert len(fake_models) == calls and np.allclose(first, again)  # all slices reused
+
+
 def test_export_core(data):
     embed.main(["--data-dir", str(data)])
     assert embed.main(["--data-dir", str(data), "--export-core"]) == 0

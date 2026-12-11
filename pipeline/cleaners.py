@@ -495,7 +495,7 @@ def clean_prices_agmark(folders, out, r, opts):
 
 def clean_prices_mandibench(folders, out, r, opts):
     # Only series/all.parquet holds prices; catalog.parquet, forecasts/ and the root *.json are metadata.
-    files = [p for p in table_files(folders[0], "*.parquet") if p.parent.name == "series"]
+    files = [p for p in table_files(folders[0], "*.parquet") if p.parent.name == "series" and p.stem != "catalog"]
     if files:
         _stream_prices("prices_mandibench", files, out, r, opts, date=["ts", "date"], dayfirst=False,
                        modal=["target", "modal_price"], low=["cov_min_price", "min_price"],

@@ -33,3 +33,6 @@ mobile/android/local.properties
 simulator/sample_images/*/pv_*
 simulator/sample_images/*/pd_*
 simulator/sample_images/labels.csv
+
+# Local folder sync bundle (written by Claude when copying files to your PC)
+.agrisense-sync.zip

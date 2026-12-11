@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import advice, devices, health, knowledge, plots, readings
+from app.api import advice, ask, devices, health, knowledge, plots, readings
 from app.config import get_settings
 from app.db import init_db
 
@@ -44,3 +44,4 @@ app.include_router(devices.router)
 app.include_router(readings.router)
 app.include_router(advice.router)
 app.include_router(knowledge.router)
+app.include_router(ask.router)

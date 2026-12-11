@@ -243,6 +243,18 @@ chunks, with sources, using the Groq free tier.
 - Respect free limits: cache answers by (question, crop, language); retry once with backoff on 429; fall back to showing the top chunks with sources when Groq is unavailable or the daily limit is reached.
 - Log tokens used per request to stay within 200,000 tokens/day.
 
+**How it is built** (backend, Phase 5)
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| Ask endpoint | `POST /api/ask` `{question, plot_id?, crop?, language?}` | Phase 4 search (plot crop filter) + short plot summary, then Groq. Not-found questions never call Groq. |
+| Groq client | `app/services/generation.py` | Plain HTTPS (httpx) to the OpenAI-compatible endpoint, `openai/gpt-oss-20b`, `reasoning_effort: low`. Key from `GROQ_API_KEY` in `.env`. |
+| Prompt | same file, `SYSTEM` + `build_messages` | Numbered sources `[1]..[5]` (each cut to 700 chars), plot summary, rules: only from sources, cite numbers, organic first with safety notes, no doses beyond label, farmer's language (detected from script), max 120 words. |
+| Source check | `answer()` | An answer that cites no valid `[n]` is rejected and the sources are shown instead. |
+| Free-tier limits | `config/generation.yaml`, tables `answer_cache`, `llm_usage` | Cache by (question, crop, language) for 24 h; one retry on 429 (retry-after); 200K tokens/day budget; every call logged with tokens. `GET /api/ask/usage` shows today's tokens and average per answer. |
+| Fallback | `mode: sources_only` | No key, 429 twice, network error, budget reached or no citation: top 3 chunks with source and URL plus a plain message. |
+| Exit check | `backend/scripts/eval_answers.py` | `python -m scripts.eval_answers --chroma-path ../data/chroma_core` with a real key; uses SQLite, no Postgres needed. |
+
 **Exit criteria**
 
 - Every generated answer cites at least one retrieved source; answers with no source are rejected.

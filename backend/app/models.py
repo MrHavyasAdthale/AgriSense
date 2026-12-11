@@ -285,3 +285,35 @@ __all__ = [
     "RoverPosition", "LabSoilTest", "Season", "Observation", "Alert", "Recommendation",
     "WeatherCache", "MarketPrice", "ExpenseEntry",
 ]
+
+
+# --- Phase 5: generated answers (Groq free tier) ----------------------------------
+
+
+class AnswerCache(Base):
+    """Answers cached by (question, crop, language) so repeat questions cost no tokens."""
+
+    __tablename__ = "answer_cache"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)  # sha256 of normalized question|crop|language
+    question: Mapped[str] = mapped_column(Text)
+    crop: Mapped[str | None] = mapped_column(String(60))
+    language: Mapped[str] = mapped_column(String(8))
+    response: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LlmUsage(Base):
+    """One row per Groq call (or skipped call), to stay within the free daily token limit."""
+
+    __tablename__ = "llm_usage"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    model: Mapped[str] = mapped_column(String(60))
+    status: Mapped[str] = mapped_column(String(20))  # ok / rejected_no_source / rate_limited / error / no_key / budget
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    total_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    question_key: Mapped[str | None] = mapped_column(String(64))

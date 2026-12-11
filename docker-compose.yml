@@ -1,0 +1,107 @@
+# AgriSense local stack. Quick start:
+#   cp .env.example .env
+#   docker compose up -d --build
+#   docker compose exec api python -m scripts.seed
+#   docker compose --profile sim up -d simulator camera
+name: agrisense
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agrisense}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-agrisense}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./mosquitto/config:/mosquitto/config:ro
+      - mqttdata:/mosquitto/data
+    ports:
+      - "1883:1883"
+
+  chroma:
+    image: chromadb/chroma:latest
+    volumes:
+      - chromadata:/data
+    ports:
+      - "8001:8000"
+
+  api:
+    build: ./backend
+    env_file: .env
+    environment:
+      DEVICES_FILE: /shared/devices.local.json
+    depends_on:
+      db:
+        condition: service_healthy
+      mqtt:
+        condition: service_started
+    volumes:
+      - uploads:/app/uploads
+      - shared:/shared
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Simulated field robot: soil sensor units (one per plot) over MQTT.
+  simulator:
+    build: ./simulator
+    profiles: ["sim"]
+    command: ["soil", "--transport", "mqtt", "--interval", "30", "--speed", "120"]
+    environment:
+      DEVICES_FILE: /shared/devices.local.json
+      MQTT_HOST: mqtt
+      API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - shared:/shared:ro
+
+  # Simulated field robot: pest camera units, uploading sample leaf images.
+  camera:
+    build: ./simulator
+    profiles: ["sim"]
+    command: ["camera", "--interval", "300"]
+    environment:
+      DEVICES_FILE: /shared/devices.local.json
+      API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - shared:/shared:ro
+
+  # One-off: load the knowledge base into ChromaDB.
+  #   docker compose --profile tools run --rm kb-ingest
+  kb-ingest:
+    build: ./knowledge
+    profiles: ["tools"]
+    command: ["--host", "chroma", "--port", "8000"]
+    depends_on:
+      - chroma
+    volumes:
+      - hfmodels:/models
+
+volumes:
+  pgdata:
+  mqttdata:
+  chromadata:
+  uploads:
+  shared:
+  hfmodels:

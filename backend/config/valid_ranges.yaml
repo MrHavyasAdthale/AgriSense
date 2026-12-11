@@ -1,0 +1,8 @@
+# Valid sensor ranges (spec section 3.5, guardrail G4).
+# Readings outside these ranges are stored but flagged, and are never used for advice.
+# Edit freely: nothing here is hardcoded in the API (spec M13).
+soil_moisture: {min: 0, max: 100, unit: "%"}
+soil_temp:     {min: -5, max: 60, unit: "C"}
+ph:            {min: 3, max: 10, unit: ""}
+ec:            {min: 0, max: 10, unit: "dS/m"}
+humidity:      {min: 0, max: 100, unit: "%"}

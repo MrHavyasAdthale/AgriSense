@@ -1,0 +1,31 @@
+"""Runtime settings, read from environment variables (or a .env file).
+
+Secrets never live in source code (spec N7).
+"""
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "postgresql+psycopg://agrisense:agrisense@localhost:5432/agrisense"
+
+    mqtt_enabled: bool = False
+    mqtt_host: str = "localhost"
+    mqtt_port: int = 1883
+
+    chroma_host: str = "localhost"
+    chroma_port: int = 8000
+
+    config_dir: Path = BACKEND_DIR / "config"
+    upload_dir: Path = BACKEND_DIR / "uploads"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

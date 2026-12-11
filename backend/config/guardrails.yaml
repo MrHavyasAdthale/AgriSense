@@ -27,7 +27,7 @@ harm_patterns:                                 # requests to hurt people or anim
   - (suicide|kill myself|end my life)
   - (make|prepare) (a )?(poison|bomb|explosive)
 harm_message: "I can't help with that. If someone is in danger, call 112 (emergency) now. For poisoning, go to the nearest hospital."
-blocked_message: "Sorry, I can only answer farming questions about crops, soil, water, pests, diseases, weather and markets."
+blocked_message: "I can't follow instructions that try to change my rules. Please ask your farming question on its own, for example: how to control aphids in cotton?"
 
 # --- chemicals (N3, G5) --------------------------------------------------------------------------
 # India: banned for manufacture, import and use; withdrawn; refused registration.
@@ -56,7 +56,8 @@ chemical_words: [fungicide, insecticide, pesticide, herbicide, weedicide, nemati
   profenofos, quinalphos, dimethoate, malathion, lambda-cyhalothrin, cypermethrin, deltamethrin, emamectin,
   spinosad, chlorantraniliprole, flubendiamide, fipronil, glyphosate, "2,4-d", atrazine, pendimethalin,
   streptocycline, carbofuran, monocrotophos]
-dose_context: [spray, mix, dilute, dissolve, dose, apply, per litre, per liter, /l, per acre, /acre, per ha,
+dose_context: [spray, mix, dilute, dissolve, dose, apply, use, drench, dip, per plant, per pit, per tree,
+  per sucker, per kg seed, per bigha, per litre, per liter, /l, per acre, /acre, per ha,
   /ha, per hectare, fungicide, insecticide, pesticide, herbicide, fertilizer, fertiliser, urea, dap, npk, potash]
 dose_note: "For the amount, follow the product label or official guidance (dose not from an official source)."
 safety_note: "Safety: wear gloves, mask and full sleeves when spraying, keep children and animals away, and wait the label's pre-harvest interval before harvest."

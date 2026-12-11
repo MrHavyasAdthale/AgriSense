@@ -99,12 +99,26 @@ def _norm_dose(s: str) -> str:
     return re.sub(r"\s+", "", s.lower()).replace(",", ".").replace("–", "-")
 
 
-def doses_in(text: str) -> list[str]:
-    c = cfg()
-    low = text.lower()
-    if not any(w in low for w in c["dose_context"]):
+# "Mancozeb 75% WP", "Carbofuran 3 % CG": a percentage followed by a formulation code is the product's
+# strength (part of its name), not an amount to apply.
+_FORMULATION = re.compile(r"\s*(?:WP|WG|WDG|EC|SC|SL|SP|GR|CG|G|DP|DS|CS|OD|ZC|FS|ME|EW|DF|ULV|AS|WS|SG)\b")
+
+
+def _dose_matches(text: str, context: str | None = None) -> list[re.Match]:
+    """Amount-like numbers (with units) in text, if the context talks about applying something."""
+    low = (context if context is not None else text).lower()
+    if not any(w in low for w in cfg()["dose_context"]):
         return []
-    return [_norm_dose(m.group(0)) for m in _DOSE.finditer(text)]
+    out = []
+    for m in _DOSE.finditer(text):
+        if m.group(0).rstrip().endswith("%") and _FORMULATION.match(text, m.end()):
+            continue
+        out.append(m)
+    return out
+
+
+def doses_in(text: str, context: str | None = None) -> list[str]:
+    return [_norm_dose(m.group(0)) for m in _dose_matches(text, context)]
 
 
 def _split_points(text: str) -> list[str]:
@@ -154,6 +168,7 @@ def sanitize(text: str, official_texts: list[str], treatment: bool = True) -> Ou
     official = " ".join(_norm_dose(t) for t in official_texts)
     kept, notes, removed = [], [], []
     for part in _split_points(text):
+        context = text  # dose context is judged on the whole answer ("Use 50 g per sucker" after "Apply ...")
         banned = banned_in(part)
         if banned:
             removed.append(part)
@@ -161,11 +176,11 @@ def sanitize(text: str, official_texts: list[str], treatment: bool = True) -> Ou
             if note not in notes:
                 notes.append(note)
             continue
-        unsupported = [d for d in doses_in(part) if d not in official]
-        if unsupported:
-            for d in set(unsupported):
-                part = re.sub(r"\s*".join(map(re.escape, d)), "(dose as per label)", part, flags=re.IGNORECASE)
-            removed.append(", ".join(sorted(set(unsupported))))
+        bad = [m for m in _dose_matches(part, context) if _norm_dose(m.group(0)) not in official]
+        if bad:
+            for m in reversed(bad):  # replace from the end so earlier offsets stay valid
+                part = part[:m.start()] + "(dose as per label)" + part[m.end():]
+            removed.append(", ".join(sorted({_norm_dose(m.group(0)) for m in bad})))
             if c["dose_note"] not in notes:
                 notes.append(c["dose_note"])
         kept.append(part)

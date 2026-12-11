@@ -243,3 +243,20 @@ def test_no_information_reply_becomes_fallback():
 def test_harm_requests_are_refused_with_emergency_number(q):
     res = g.check_input(q)
     assert res.allowed is False and res.category == "harm" and "112" in res.message
+
+
+@pytest.mark.parametrize("text,gone", [
+    ("- Use 50–60 kg of urea per acre for paddy [3].", "50–60 kg"),
+    ("- Use Carbofuran 3 % CG at 50 g per sucker at planting time [2].", "50 g"),
+    ("- Apply 2-3 ml per litre of water [1].", "2-3 ml"),
+])
+def test_N3_dose_masking_handles_ranges_spaces_and_keeps_product_strength(text, gone):
+    out = g.sanitize(text, [], treatment=True)
+    assert gone not in out.text and "(dose as per label)" in out.text
+    if "Carbofuran" in text:
+        assert "3 % CG" in out.text  # product strength stays: it is part of the name
+
+
+def test_N3_formulation_strength_is_not_a_dose():
+    out = g.sanitize("- Spray Mancozeb 75% WP as per label [1].", [], treatment=True)
+    assert "Mancozeb 75% WP" in out.text

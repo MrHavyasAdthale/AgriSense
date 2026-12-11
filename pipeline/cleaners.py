@@ -5,6 +5,7 @@ with row counts, drop reasons and sample rows for the report.
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -152,7 +153,7 @@ def clean_it4lia(folders, out, r, opts):
             frame = pd.DataFrame({
                 "time": to_utc(col(df, "result_time", "time")),
                 "sensor_type": col(df, "sensor_type").astype(str).str.lower(),
-                "depth_cm": -to_number(col(df, "ground_offset")) * 100,
+                "depth_cm": to_number(col(df, "ground_offset")).abs(),  # already in cm (-10 .. -80)
                 "value": value,
             }).dropna(subset=["time", "value"])
             r.drop("missing time or value", len(df) - len(frame))
@@ -253,7 +254,7 @@ def _qa_frame(df, r, *, question, answer, crop=(), disease=(), topic=(), languag
     clean = clean[clean["question"].str.len().fillna(0).ge(3) & clean["answer"].str.len().fillna(0).ge(2)]
     r.drop("empty question or answer", before - len(clean))
     clean = clean.copy()
-    guess = clean["question"].map(detect_language)
+    guess = clean["answer"].map(detect_language).fillna(clean["question"].map(detect_language))
     clean["language"] = clean["language"].fillna(guess).fillna(default_language)
     clean["source"] = r.source
     clean["license"] = r.license
@@ -320,6 +321,42 @@ def clean_qa_kcc(folders, out, r, opts):
     r.rows_out = sink.rows
     if sink.rows:
         r.outputs.append(f"{out.name}/qa_kcc.parquet")
+
+
+PROMPT_WRAPPER = re.compile(r"^\s*Provide your response to the following prompt:\s*", re.IGNORECASE)
+THINK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+
+
+def _unwrap_prompt(text):
+    if not isinstance(text, str):
+        return None
+    m = re.search(r"<prompt>(.*?)</prompt>", text, re.DOTALL | re.IGNORECASE)
+    if m:
+        return m.group(1).strip()
+    return re.sub(r"</?prompt>", "", PROMPT_WRAPPER.sub("", text)).strip()
+
+
+def _strip_think(text):
+    return THINK.sub("", text).strip() if isinstance(text, str) else None
+
+
+def clean_qa_afriadapt(folders, out, r, opts):
+    """Only ~8% of rows have instruction; the rest carry the question in enhanced_prompt."""
+    df = _load(folders[0], opts)
+    if df is None:
+        return
+    r.rows_in = len(df)
+    question = col(df, "instruction").where(col(df, "instruction").notna(), col(df, "enhanced_prompt").map(_unwrap_prompt))
+    output = col(df, "output").map(_strip_think).replace({"": None})
+    answer = output.where(output.notna(), col(df, "enhanced_completion").map(_strip_think))
+    meta = col(df, "metadata")
+    topic = meta.map(lambda m: m.get("focus") if isinstance(m, dict) else None)
+    frame = pd.DataFrame({"question": question, "answer": answer, "topic": topic})
+    clean = _qa_frame(frame, r, question=["question"], answer=["answer"], topic=["topic"],
+                      default_region="East/Southern Africa")
+    clean = drop_empty_and_duplicates(clean, r, key=["question", "answer"])
+    save(clean, "qa_afriadapt", r, out)
+    r.notes.append(f"languages: {clean['language'].value_counts().head(4).to_dict()}")
 
 
 # --- Images: metadata index only (the pictures stay in data/<dataset>/) -----------------
@@ -410,9 +447,10 @@ def _price_frame(df, r, *, date, dayfirst, modal, low=None, high=None):
         "max_price": to_number(col(df, *high)) if high else None,
         "modal_price": to_number(col(df, *modal)),
     })
-    before = len(clean)
-    clean = clean.dropna(subset=["date", "commodity", "modal_price"])
-    r.drop("missing date, commodity or price", before - len(clean))
+    for c in ("date", "commodity", "modal_price"):
+        before = len(clean)
+        clean = clean.dropna(subset=[c])
+        r.drop(f"missing {c}", before - len(clean))
     bad = clean["modal_price"] <= 0
     r.drop("price <= 0", bad.sum())
     clean = clean[~bad]
@@ -456,10 +494,13 @@ def clean_prices_agmark(folders, out, r, opts):
 
 
 def clean_prices_mandibench(folders, out, r, opts):
-    files = table_files(folders[0], "*series*") or table_files(folders[0])
+    # Only series/all.parquet holds prices; catalog.parquet, forecasts/ and the root *.json are metadata.
+    files = [p for p in table_files(folders[0], "*.parquet") if p.parent.name == "series"]
     if files:
         _stream_prices("prices_mandibench", files, out, r, opts, date=["ts", "date"], dayfirst=False,
-                       modal=["target", "modal_price"], low=["min_price"], high=["max_price"])
+                       modal=["target", "modal_price"], low=["cov_min_price", "min_price"],
+                       high=["cov_max_price", "max_price"])
+        r.notes.append("modal price = target; min/max = cov_min_price/cov_max_price")
 
 
 # --- F4/F11/F12/F15 TFSMAG time series ----------------------------------------------------
@@ -523,9 +564,7 @@ SPECS: list[Spec] = [
     Spec("qa_agriground", ["Jainamshahhh/agriground"], "CC BY-NC-SA 4.0",
          _qa_simple("qa_agriground", question=["prompt"], answer=["completion"], topic=["category"]), "nc"),
     Spec("qa_afriadapt", ["vancouverevs/adaption-afriadapt-agri-qa"], "Not stated",
-         _qa_simple("qa_afriadapt", question=["question", "prompt", "instruction", "input"],
-                    answer=["answer", "response", "output", "completion"], crop=["crop"],
-                    topic=["category", "topic"], default_region="East/Southern Africa"), "not-stated"),
+         clean_qa_afriadapt, "not-stated"),
     Spec("qa_agrillm", ["AI71ai/agrillm-train-146k"], "Apache 2.0", clean_qa_agrillm),
     Spec("qa_kcc", ["judicialmind/KCC-Pairs"], "CC BY-NC-SA 4.0", clean_qa_kcc, "gated, nc"),
     Spec("images_plantvillage", ["mohanty/PlantVillage"], "CC BY-SA 3.0",

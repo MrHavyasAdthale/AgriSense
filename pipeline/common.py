@@ -183,7 +183,14 @@ def detect_language(text) -> str | None:
     letters = sum(ch.isalpha() for ch in text) or 1
     if counts and max(counts.values()) / letters > 0.3:
         return max(counts, key=counts.get)
+    words = re.findall(r"[a-z]+", text.lower())
+    if words and sum(w in SWAHILI for w in words) / len(words) > 0.12:
+        return "sw"
     return "en"
+
+
+SWAHILI = {"na", "kwa", "ya", "wa", "ni", "za", "katika", "kama", "hii", "ili", "au", "pia", "yako", "mimea",
+           "shamba", "mahindi", "maji", "udongo", "kuboresha", "unaweza", "hivyo", "kuwa"}
 
 
 def may_contain_dose(text) -> bool:

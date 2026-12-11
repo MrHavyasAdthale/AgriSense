@@ -60,7 +60,7 @@ def data(tmp_path):
     write(d / "it4lia__soil_moisture_dataset/field_sensor_data_consortium1.parquet",
           pd.DataFrame({"result_time": ["2024-06-01T10:00:00Z", "2024-06-01T11:00:00Z", "2024-06-01T12:00:00Z"],
                         "datastream_name": ["s"] * 3, "result": [25.0, 27.0, 140.0], "datastream_id": [1] * 3,
-                        "sensor_type": ["soil_moisture"] * 3, "ground_offset": [-0.3] * 3})
+                        "sensor_type": ["soil_moisture"] * 3, "ground_offset": [-30] * 3})
           .set_index("result_time"))  # the real files keep the time as the parquet index
     stats = d / "AbhinavManoj__Learning/crop_dataset_structure/data/stats/x/totals.json"
     stats.parent.mkdir(parents=True)
@@ -76,8 +76,12 @@ def data(tmp_path):
     (ip / "README.md").write_text("---\ndataset_info:\n  features:\n  - name: image\n    dtype: image\n"
                                   "  - name: label\n    dtype:\n      class_label:\n        names:\n"
                                   "          '0': rice leaf roller\n          '1': rice leaf caterpillar\n---\n# IP102\n")
+    (d / "judicialmind__MandiBench").mkdir(parents=True)
+    (d / "judicialmind__MandiBench/leaderboard.json").write_text('{"model": {"mae": 1}}')
+    write(d / "judicialmind__MandiBench/catalog.parquet", pd.DataFrame({"series_id": ["a"], "n_obs": [2]}))
     write(d / "judicialmind__MandiBench/series/all.parquet",
           pd.DataFrame({"series_id": ["a", "a"], "ts": ["2025-01-01", "2025-01-02"], "target": [2100.0, -1.0],
+                        "cov_min_price": [2000.0, 1.0], "cov_max_price": [2200.0, 2.0],
                         "state": ["Telangana"] * 2, "district": ["Warangal"] * 2, "market": ["Warangal"] * 2,
                         "commodity": ["Cotton"] * 2, "variety": ["H-4"] * 2}))
     write(d / "judicialmind__CropBench/panel/panel.parquet",
@@ -87,6 +91,13 @@ def data(tmp_path):
     write(d / "Viharikvs__TFSMAG/india_mandi/train.parquet",
           pd.DataFrame({"series_id": ["m1"], "name": ["Onion Lasalgaon"], "unit": ["Rs/q"],
                         "timestamps": [["2025-01-01", "2025-01-02"]], "values": [[1500.0, 1550.0]]}))
+    write(d / "vancouverevs__adaption-afriadapt-agri-qa/data/train_0.jsonl",
+          pd.DataFrame({"instruction": ["How should Mrs. Njeri save water for maize?", None, None],
+                        "output": ["<think></think>Mulch the rows and plant early.", "Ili kuboresha udongo wa shamba na mahindi, tumia mbolea ya samadi kwa wakati.", None],
+                        "enhanced_prompt": ["x", "Provide your response to the following prompt: <prompt>How to improve soil?</prompt> Be brief.",
+                                            "Provide your response to the following prompt: How to store beans?"],
+                        "enhanced_completion": ["y", "z", "Dry them well and keep them in sealed bags."],
+                        "metadata": [{"focus": "water management"}, None, None]}))
     return d
 
 
@@ -136,6 +147,10 @@ def test_ec_dat_clean_all_fixtures(data, tmp_path):
     assert sorted(pd.read_parquet(out / "qa_multilingual.parquet")["language"]) == ["en", "hi"]
     pests = pd.read_parquet(out / "images_ip102_pests.parquet").iloc[0]
     assert pests["label"] == "rice leaf roller" and pests["crop"] is None
+    af = pd.read_parquet(out / "qa_afriadapt.parquet").set_index("question")
+    assert af.loc["How should Mrs. Njeri save water for maize?", "answer"] == "Mulch the rows and plant early."
+    assert af.loc["How to improve soil?", "language"] == "sw"
+    assert af.loc["How to store beans?", "answer"].startswith("Dry them")
     prof = pd.read_parquet(out / "soil_moisture_profile.parquet")
     assert prof["count"].sum() == 2 and prof["depth_cm"].iloc[0] == 30  # 140 % dropped, only stats saved
     assert report["prices_mandibench"]["rows_out"] == 1

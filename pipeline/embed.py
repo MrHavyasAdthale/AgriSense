@@ -39,18 +39,44 @@ META_FIELDS = ["parent_id", "chunk_no", "n_chunks", "crop", "disease", "topic", 
 
 Embedder = Callable[[list[str]], np.ndarray]
 _MODELS: dict[str, Embedder] = {}
+BACKEND = "torch"   # torch | onnx | onnx-int8 (set by --backend); same model weights, ONNX runs 2-3x faster on CPU
+PROGRESS_EVERY = 5000
+ONNX_INT8_FILE = "onnx/model_qint8_avx512_vnni.onnx"
+
+
+def _load(model_name: str):
+    import os
+
+    from sentence_transformers import SentenceTransformer
+
+    threads = max(1, (os.cpu_count() or 2) // 2)  # physical cores; hyper-threads slow BERT down on CPU
+    if BACKEND == "torch":
+        import torch
+
+        torch.set_num_threads(threads)
+        return SentenceTransformer(model_name, device="cpu")
+    kwargs = {"provider": "CPUExecutionProvider"}
+    if BACKEND == "onnx-int8":
+        kwargs["file_name"] = ONNX_INT8_FILE
+    return SentenceTransformer(model_name, device="cpu", backend="onnx", model_kwargs=kwargs)
 
 
 def get_embedder(model_name: str) -> Embedder:
     """Loads a sentence-transformers model once (CPU is fine) and returns texts -> unit vectors."""
     if model_name not in _MODELS:
-        from sentence_transformers import SentenceTransformer
-
-        model = SentenceTransformer(model_name, device="cpu")
+        model = _load(model_name)
 
         def encode(texts: list[str]) -> np.ndarray:
-            return model.encode(texts, batch_size=ENCODE_BATCH, normalize_embeddings=True,
-                                show_progress_bar=len(texts) > 5000, convert_to_numpy=True).astype(np.float32)
+            parts, started = [], time.time()
+            for i in range(0, len(texts), PROGRESS_EVERY):
+                parts.append(model.encode(texts[i:i + PROGRESS_EVERY], batch_size=ENCODE_BATCH,
+                                          normalize_embeddings=True, convert_to_numpy=True).astype(np.float32))
+                done = min(i + PROGRESS_EVERY, len(texts))
+                if len(texts) > PROGRESS_EVERY:
+                    rate = done / max(time.time() - started, 1e-6)
+                    print(f"    {done:,}/{len(texts):,} embedded, {rate:.0f}/s, "
+                          f"about {(len(texts) - done) / rate / 60:.0f} min left", flush=True)
+            return np.concatenate(parts) if parts else np.zeros((0, 384), dtype=np.float32)
 
         _MODELS[model_name] = encode
     return _MODELS[model_name]
@@ -223,7 +249,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--rebuild", action="store_true", help="delete the collections and rebuild from scratch")
     ap.add_argument("--export-core", action="store_true", help="write data/chroma_core (+ .zip) for hosting")
     ap.add_argument("--max-rows", type=int)
+    ap.add_argument("--backend", choices=["torch", "onnx", "onnx-int8"], default="torch",
+                    help="onnx needs: pip install sentence-transformers[onnx]")
     args = ap.parse_args(argv)
+    global BACKEND
+    BACKEND = args.backend
 
     chunks_dir = args.data_dir / "processed" / "chunks"
     cache_dir = args.data_dir / "processed" / "embeddings"
@@ -241,13 +271,15 @@ def main(argv: list[str] | None = None) -> int:
     started = time.time()
     report = []
     for path in files:
+        print(f"{path.stem}: embedding…", flush=True)
         t = time.time()
         stats = embed_source(path, cache_dir, client, rebuilt, args.rebuild, args.max_rows)
         report.append(stats)
         print(f"{path.stem:18} chunks={stats['chunks']:>8,}  {time.time() - t:7.1f}s", flush=True)
     total = time.time() - started
     check = verify_counts(client, chunks_dir, None) if not args.max_rows else None
-    summary = {"seconds": round(total, 1), "sources": report, "count_check": check, "device": "cpu"}
+    summary = {"seconds": round(total, 1), "sources": report, "count_check": check, "device": "cpu",
+               "backend": BACKEND}
     cache_dir.mkdir(parents=True, exist_ok=True)
     (cache_dir / "_embed_report.json").write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
     print(f"\nDone in {total / 60:.1f} min on CPU.")

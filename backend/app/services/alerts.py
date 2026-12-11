@@ -144,3 +144,26 @@ def save_with_dedupe(db: Session, plot_id: str, candidates: list[Candidate], now
         created.append({"id": alert.id, **c.as_dict(), "created_at": now.isoformat()})
     db.commit()
     return {"created": created, "suppressed": suppressed}
+
+
+def check_plot(db: Session, plot_id: str, now: datetime | None = None) -> dict:
+    """Runs every F7 rule for a plot and saves new alerts (G8 applies). Called after each reading."""
+    from app.models import Plot
+    from app.services.plot_context import build_context
+
+    now = now or datetime.now(timezone.utc)
+    plot = db.get(Plot, plot_id)
+    if plot is None:
+        return {"created": [], "suppressed": []}
+    ctx = build_context(db, plot, now)
+    return save_with_dedupe(db, plot_id, check_rules(ctx, humidity_window(db, plot_id, now), now), now)
+
+
+def check_plot_safely(db: Session, plot_id: str) -> None:
+    import logging
+
+    try:
+        check_plot(db, plot_id)
+    except Exception:  # alerts must never break reading ingest
+        db.rollback()
+        logging.getLogger(__name__).exception("Alert check failed for %s", plot_id)

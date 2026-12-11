@@ -19,6 +19,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from agrisense_sim.control import CameraControl, SoilControl, fetch_state
 from agrisense_sim.soil_model import SoilModel
 from agrisense_sim.transport import HttpTransport, MqttTransport
 from agrisense_sim.units import CameraUnit, SoilUnit
@@ -64,13 +65,16 @@ def run_soil(args) -> None:
     dt_hours = args.interval * args.speed / 3600
     logging.info("Simulating %d soil units (SIMULATED data), every %ss, %.2f sim-hours per tick",
                  len(units), args.interval, dt_hours)
+    control = SoilControl()
     while True:
         sim_time += timedelta(hours=dt_hours)
         # Readings carry real time so the app shows them as current; the sped-up
         # sim_time drives the day-night cycle.
         now = datetime.now(timezone.utc)
-        for unit in units:
-            unit.tick(transport, now, dt_hours, sim_time)
+        running = control.apply(fetch_state(args.api_url), units) if not args.no_control else True
+        if running:
+            for unit in units:
+                unit.tick(transport, now, dt_hours, sim_time)
         if args.once:
             break
         time.sleep(args.interval)
@@ -82,12 +86,26 @@ def run_camera(args) -> None:
     if not units:
         raise SystemExit("No pest camera units found")
     transport = HttpTransport(args.api_url)
+    control = CameraControl()
+    last_scheduled = 0.0
     while True:
+        state = None if args.no_control else fetch_state(args.api_url)
+        if state and not state.get("running", True):
+            time.sleep(args.poll)
+            continue
+        due = time.monotonic() - last_scheduled >= args.interval
         for unit in units:
-            unit.tick(transport, datetime.now(timezone.utc), args.subfolder)
+            if state and control.pending(state, unit.plot_id):
+                unit.tick(transport, datetime.now(timezone.utc), "diseased")  # F8 "Pest spotted"
+            elif due:
+                unit.tick(transport, datetime.now(timezone.utc), args.subfolder)
+        if state:
+            control.mark(state)
+        if due:
+            last_scheduled = time.monotonic()
         if args.once:
             break
-        time.sleep(args.interval)
+        time.sleep(args.poll)
 
 
 def main() -> None:
@@ -97,6 +115,7 @@ def main() -> None:
     parser.add_argument("--api-url", default=os.environ.get("API_URL", "http://localhost:8000"))
     parser.add_argument("--plot", help="Only simulate robots on this plot")
     parser.add_argument("--once", action="store_true", help="Send one round and exit")
+    parser.add_argument("--no-control", action="store_true", help="Ignore the Demo Control Panel")
     sub = parser.add_subparsers(dest="command", required=True)
 
     soil = sub.add_parser("soil", help="Soil sensor units")
@@ -110,7 +129,8 @@ def main() -> None:
     cam = sub.add_parser("camera", help="Pest camera units")
     cam.add_argument("--images", type=Path, default=DEFAULT_IMAGES)
     cam.add_argument("--subfolder", help="Only pick images from this subfolder, e.g. diseased")
-    cam.add_argument("--interval", type=float, default=300)
+    cam.add_argument("--interval", type=float, default=300, help="Seconds between scheduled images")
+    cam.add_argument("--poll", type=float, default=3, help="Seconds between Demo Control Panel checks")
     cam.set_defaults(func=run_camera)
 
     args = parser.parse_args()

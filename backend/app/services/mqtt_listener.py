@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from app.config import get_settings
 from app.db import SessionLocal
 from app.schemas import SensorPayload
+from app.services.alerts import check_plot_safely
 from app.services.ingest import IngestError, ingest_reading
 
 log = logging.getLogger("agrisense.mqtt")
@@ -39,6 +40,7 @@ def handle_soil_message(topic: str, raw: bytes) -> None:
         except IngestError as exc:
             log.warning("Rejected reading: %s", exc)
             return
+        check_plot_safely(db, payload.plot_id)  # F7: alerts follow new readings within seconds
     if result.invalid_fields:
         log.info("Flagged reading from %s: %s", payload.device_id, result.invalid_fields)
 

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Device
 from app.schemas import ReadingOut, SensorPayload
+from app.services.alerts import check_plot_safely
 from app.services.ingest import IngestError, ingest_reading
 from app.services.security import token_matches
 
@@ -30,4 +31,6 @@ def post_reading(
         result = ingest_reading(db, payload)
     except IngestError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    return to_reading_out(result.reading)
+    out = to_reading_out(result.reading)
+    check_plot_safely(db, payload.plot_id)  # F7: alerts follow new readings within seconds
+    return out

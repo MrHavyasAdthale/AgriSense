@@ -11,6 +11,7 @@ from app.services import alerts as alert_rules
 from app.services import guardrails
 from app.services.irrigation import IrrigationInputs, advise
 from app.services.plot_context import build_context
+from app.services.weather import refresh_forecast
 
 router = APIRouter(prefix="/api/plots", tags=["advice"])
 
@@ -56,10 +57,8 @@ def irrigation_advice(plot_id: str, db: Session = Depends(get_db)) -> dict:
 @router.post("/{plot_id}/alerts/check")
 def check_alerts(plot_id: str, db: Session = Depends(get_db)) -> dict:
     """F7: runs every rule; new alerts are saved, repeats within the G8 window are suppressed."""
-    now = datetime.now(timezone.utc)
-    ctx = build_context(db, _plot(db, plot_id), now)
-    candidates = alert_rules.check_rules(ctx, alert_rules.humidity_window(db, plot_id, now), now)
-    return {"plot_id": plot_id, **alert_rules.save_with_dedupe(db, plot_id, candidates, now)}
+    _plot(db, plot_id)
+    return {"plot_id": plot_id, **alert_rules.check_plot(db, plot_id)}
 
 
 @router.get("/{plot_id}/alerts")
@@ -69,3 +68,14 @@ def list_alerts(plot_id: str, limit: int = 50, db: Session = Depends(get_db)) ->
     return [{"id": a.id, "type": a.type, "severity": a.severity, "message": a.message, "reason": a.reason,
              "created_at": a.created_at.isoformat(), "acknowledged": a.acknowledged, "simulated": a.simulated}
             for a in rows]
+
+
+@router.get("/{plot_id}/weather")
+def plot_weather(plot_id: str, db: Session = Depends(get_db)) -> dict:
+    """F4: current weather and 7-day forecast for the plot; Open-Meteo cached for 1 hour."""
+    plot = _plot(db, plot_id)
+    ctx = build_context(db, plot)
+    status_, error = refresh_forecast(db, ctx.lat, ctx.lon, cache_minutes=60)
+    if status_ == "fetched":
+        ctx = build_context(db, plot)
+    return {"plot_id": plot_id, "fetch": status_, "error": error, **ctx.forecast.as_dict()}

@@ -44,6 +44,13 @@ class SoilModel:
         self.ph = self.base_ph
         self.ec = self.base_ec
 
+    def reset(self) -> None:
+        """Demo Control Panel "Reset": back to normal conditions."""
+        self.scenario = Scenario()
+        self.moisture = self.base_moisture
+        self.ph = self.base_ph
+        self.ec = self.base_ec
+
     # --- events -----------------------------------------------------------
 
     def add_water(self, mm: float) -> None:

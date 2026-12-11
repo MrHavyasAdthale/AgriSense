@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # Groq free tier for Phase 5 answers. Empty = answers fall back to showing sourced chunks.
     groq_api_key: SecretStr | None = None
 
+    # F8 Demo Control Panel endpoints. Set DEMO_MODE=false for anything but a demo.
+    demo_mode: bool = True
+
     config_dir: Path = BACKEND_DIR / "config"
     upload_dir: Path = BACKEND_DIR / "uploads"
 

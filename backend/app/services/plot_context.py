@@ -103,7 +103,7 @@ def build_context(db: Session, plot: Plot, now: datetime | None = None) -> PlotC
         plot=plot, lat=float(lat), lon=float(lon), area_m2=float(area_m2), latest=latest,
         aggregates={"last_24h": aggregates(db, plot.id, now - timedelta(hours=24)),
                     "last_7d": aggregates(db, plot.id, now - timedelta(days=7))},
-        forecast=cached_forecast(db, float(lat), float(lon), max_age, now),
+        forecast=cached_forecast(db, float(lat), float(lon), max_age, now, plot_id=plot.id),
         season=season, stage=growth_stage(crop, season.sowing_date if season else None, now.date()),
         seasons=seasons, lab_test=lab, devices=devices,
     )

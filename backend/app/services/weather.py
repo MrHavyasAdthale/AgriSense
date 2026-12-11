@@ -35,11 +35,13 @@ class Forecast:
     days: list[DayWeather] = field(default_factory=list)
     current: dict = field(default_factory=dict)
     fetched_at: datetime | None = None
-    source: str = "none"  # cache / none
+    source: str = "none"  # cache / stale / none
+    simulated_rain: bool = False
 
     def as_dict(self) -> dict:
         return {
             "source": self.source,
+            "simulated_rain": self.simulated_rain,
             "fetched_at": self.fetched_at.isoformat() if self.fetched_at else None,
             "current": self.current,
             "daily": [
@@ -74,15 +76,67 @@ def parse_forecast(raw: dict, today: date) -> list[DayWeather]:
     return out
 
 
-def cached_forecast(db: Session, lat: float, lon: float, max_age_hours: float, now: datetime | None = None) -> Forecast:
+def cached_forecast(db: Session, lat: float, lon: float, max_age_hours: float, now: datetime | None = None,
+                    plot_id: str | None = None) -> Forecast:
+    from app.services.demo import rain_overlay
+
     now = now or datetime.now(timezone.utc)
     row = db.scalars(select(WeatherCache).where(WeatherCache.location_key == location_key(lat, lon))).first()
     if row is None:
-        return Forecast()
-    fetched = row.fetched_at if row.fetched_at.tzinfo else row.fetched_at.replace(tzinfo=timezone.utc)
-    if now - fetched > timedelta(hours=max_age_hours):
-        return Forecast(fetched_at=fetched, source="stale")
-    return Forecast(parse_forecast(row.forecast, now.date()), row.current or {}, fetched, "cache")
+        fc = Forecast()
+    else:
+        fetched = row.fetched_at if row.fetched_at.tzinfo else row.fetched_at.replace(tzinfo=timezone.utc)
+        if now - fetched > timedelta(hours=max_age_hours):
+            fc = Forecast(fetched_at=fetched, source="stale")
+        else:
+            fc = Forecast(parse_forecast(row.forecast, now.date()), row.current or {}, fetched, "cache")
+    extra = rain_overlay(db, plot_id, now.date())
+    if extra:  # F8 "Heavy rain coming": injected rain, marked simulated
+        by_date = {d.date: d for d in fc.days}
+        for day, mm in extra.items():
+            by_date.setdefault(day, DayWeather(day)).rain_mm += mm
+        fc.days = sorted(by_date.values(), key=lambda d: d.date)
+        fc.simulated_rain = True
+    return fc
+
+
+OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
+DAILY = "precipitation_sum,et0_fao_evapotranspiration,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+CURRENT = "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code"
+
+
+def refresh_forecast(db: Session, lat: float, lon: float, cache_minutes: float, now: datetime | None = None,
+                     transport=None) -> tuple[str, str | None]:
+    """F4: fetch Open-Meteo (no key) unless the cache is fresh. Returns (status, error).
+
+    On failure the old cache stays, so the app shows cached data with its time (F4 acceptance).
+    """
+    import httpx
+
+    now = now or datetime.now(timezone.utc)
+    key = location_key(lat, lon)
+    row = db.scalars(select(WeatherCache).where(WeatherCache.location_key == key)).first()
+    if row is not None:
+        fetched = row.fetched_at if row.fetched_at.tzinfo else row.fetched_at.replace(tzinfo=timezone.utc)
+        if now - fetched < timedelta(minutes=cache_minutes):
+            return "cached", None
+    try:
+        with httpx.Client(timeout=10, transport=transport) as client:
+            resp = client.get(OPEN_METEO, params={"latitude": round(lat, 2), "longitude": round(lon, 2),
+                                                  "daily": DAILY, "current": CURRENT, "forecast_days": 7,
+                                                  "timezone": "auto"})
+        resp.raise_for_status()
+        data = resp.json()
+    except Exception as exc:  # offline or API down: keep the cache
+        return "fetch_failed", type(exc).__name__
+    if row is None:
+        row = WeatherCache(location_key=key, current={}, forecast={}, fetched_at=now)
+        db.add(row)
+    row.current = data.get("current") or {}
+    row.forecast = {"daily": data.get("daily") or {}}
+    row.fetched_at = now
+    db.commit()
+    return "fetched", None
 
 
 def hargreaves_et0(tmax: float, tmin: float, lat_deg: float, day: date) -> float:

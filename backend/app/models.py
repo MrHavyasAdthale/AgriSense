@@ -317,3 +317,13 @@ class LlmUsage(Base):
     total_tokens: Mapped[int] = mapped_column(Integer, default=0)
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)
     question_key: Mapped[str | None] = mapped_column(String(64))
+
+
+class DemoState(Base):
+    """Demo Control Panel (F8) state, read by the simulators and the weather overlay."""
+
+    __tablename__ = "demo_state"
+
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

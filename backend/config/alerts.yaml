@@ -1,0 +1,18 @@
+# F7 alert rules (spec M13). Severity: info < warning < critical.
+dedupe_hours: 12                 # G8: same alert type for the same plot at most once per window,
+                                 #     unless severity increases
+low_moisture:
+  critical_above_wilting: 2      # critical when moisture is within this many % of the wilting point
+heat_stress:
+  critical_over_c: 5             # critical when max temperature is this far above the crop limit
+  lookahead_days: 2
+heavy_rain:
+  warning_mm: 64.5               # IMD "heavy rain" (64.5-115.5 mm/day)
+  critical_mm: 115.6             # IMD "very heavy rain"
+  lookahead_days: 2
+disease_risk:
+  humidity_above: 85
+  hours: 48                      # humidity must stay above the limit for this long
+  min_coverage: 0.9              # share of hourly readings in the window that must be present and above
+  mild_temp_c: [15, 30]          # mean air temperature in this range counts as "mild"
+# sensor offline uses offline_alert_hours in device_status.yaml

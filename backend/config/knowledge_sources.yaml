@@ -1,0 +1,8 @@
+# Source -> URL for every chunk the search returns ("every chunk carries source and URL").
+# Hugging Face sources ("owner/name") get https://huggingface.co/datasets/<owner>/<name> automatically.
+urls:
+  "Central Insecticides Board & Registration Committee (PPQS, Govt. of India)": https://ppqs.gov.in/sites/default/files/major_uses_of_pesticides_insecticides_bio_insecticides_as_on_31.03.2024.pdf
+  "Indian Council of Agricultural Research": https://icar.org.in/sites/default/files/2022-06/ICAR-Technologies-Biopesticides.pdf
+  "FAO Irrigation and Drainage Paper 56 - Crop evapotranspiration": https://www.fao.org/3/X0490E/x0490e00.htm
+  "University of Minnesota Extension - Early blight in tomato and potato": https://extension.umn.edu/disease-management/early-blight-tomato-and-potato
+  "University of Minnesota Extension - Late blight": https://extension.umn.edu/diseases/late-blight

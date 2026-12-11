@@ -1,0 +1,19 @@
+# Phase 4 knowledge search (spec M13).
+top_k: 5
+candidates: 20                   # fetched per query before re-ranking
+min_score: 0.35                  # cosine similarity; below it the result is "not found"
+collections:
+  en: {name: agri_knowledge, model: sentence-transformers/all-MiniLM-L6-v2}
+  indic: {name: agri_knowledge_indic, model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+boosts:                          # added to the similarity score for ranking only
+  crop_match: 0.05               # chunk crop equals the plot / requested crop
+  official: 0.06                 # government sources, for treatment questions (G5)
+  organic: 0.04                  # organic or non-chemical options, for treatment questions (G5)
+treatment_words: [control, treat, treatment, spray, manage, management, cure, remedy, kill, pesticide,
+                  fungicide, insecticide, dose, protect, get rid, prevent]
+organic_words: [organic, neem, azadirachtin, trichoderma, beauveria, metarhizium, pseudomonas, bacillus,
+                verticillium, botanical, bio-pesticide, biopesticide, biocontrol, bio-control, cultural,
+                pheromone, trap, sticky trap, vermicompost, jeevamrut, panchagavya, rotate, rotation, resistant variet,
+                remove infected, destroy infected, uproot, mulch]   # G5: organic or non-chemical options
+# Sources kept out of app answers (license not stated; see datasets/README).
+exclude_sources: [vancouverevs/adaption-afriadapt-agri-qa]

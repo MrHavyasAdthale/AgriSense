@@ -1,0 +1,88 @@
+# Crop water and stress parameters for F5 irrigation and F7 alerts (spec M13: edit freely).
+# kc / stage_days: FAO-56 (Allen et al. 1998) Tables 11-12, typical values; tune per variety and region.
+#   stage_days = [initial, development, mid-season, late-season]; Kc rises linearly during development
+#   and falls linearly during late season.
+# root_depth_m: effective root zone used for the soil water balance.
+# depletion_fraction (p): share of available water the crop can use before it is stressed (FAO-56 Table 22).
+# max_temp_c: above this the F7 heat-stress alert fires.
+# Crop ids follow pipeline/crop_vocab.yaml (lower case); aliases map plot names such as "Paddy".
+
+default:
+  kc: {initial: 0.5, mid: 1.05, end: 0.8}
+  stage_days: [25, 35, 45, 25]
+  root_depth_m: 0.6
+  depletion_fraction: 0.5
+  max_temp_c: 38
+
+crops:
+  tomato:
+    kc: {initial: 0.6, mid: 1.15, end: 0.8}
+    stage_days: [30, 40, 40, 25]
+    root_depth_m: 0.6
+    depletion_fraction: 0.4
+    max_temp_c: 35
+  rice:
+    aliases: [paddy, dhan]
+    kc: {initial: 1.05, mid: 1.2, end: 0.9}
+    stage_days: [30, 30, 60, 30]
+    root_depth_m: 0.3
+    depletion_fraction: 0.2
+    max_temp_c: 38
+    # Paddy is kept near saturation, so it uses its own moisture band instead of the soil's.
+    moisture_band: {field_capacity: 55, refill: 40}
+  chilli:
+    aliases: [chili, chillies, "green chilli"]
+    kc: {initial: 0.6, mid: 1.05, end: 0.9}
+    stage_days: [30, 35, 40, 20]
+    root_depth_m: 0.5
+    depletion_fraction: 0.3
+    max_temp_c: 35
+  cotton:
+    aliases: [kapas]
+    kc: {initial: 0.35, mid: 1.15, end: 0.7}
+    stage_days: [30, 50, 60, 55]
+    root_depth_m: 1.0
+    depletion_fraction: 0.65
+    max_temp_c: 40
+  maize:
+    aliases: [corn]
+    kc: {initial: 0.3, mid: 1.2, end: 0.6}
+    stage_days: [25, 40, 45, 30]
+    root_depth_m: 1.0
+    depletion_fraction: 0.55
+    max_temp_c: 38
+  groundnut:
+    aliases: [peanut]
+    kc: {initial: 0.4, mid: 1.15, end: 0.6}
+    stage_days: [25, 35, 45, 25]
+    root_depth_m: 0.5
+    depletion_fraction: 0.5
+    max_temp_c: 38
+  wheat:
+    kc: {initial: 0.3, mid: 1.15, end: 0.4}
+    stage_days: [20, 30, 50, 30]
+    root_depth_m: 1.0
+    depletion_fraction: 0.55
+    max_temp_c: 32
+  green_gram:
+    aliases: ["green gram", moong, mung bean]
+    kc: {initial: 0.4, mid: 1.05, end: 0.6}
+    stage_days: [15, 25, 25, 15]
+    root_depth_m: 0.6
+    depletion_fraction: 0.45
+    max_temp_c: 38
+
+# Volumetric soil moisture (%) at field capacity and wilting point, matched by keyword in the plot's soil type.
+soils:
+  black_cotton: {match: [black, vertisol, clay], field_capacity: 42, wilting_point: 24}
+  red_loam: {match: [red], field_capacity: 34, wilting_point: 16}
+  sandy_loam: {match: [sandy, sand], field_capacity: 30, wilting_point: 12}
+  loam: {match: [loam, alluvial], field_capacity: 32, wilting_point: 14}
+default_soil: loam
+
+# Share of applied water that reaches the root zone, matched by keyword in the plot's irrigation source.
+irrigation_efficiency:
+  drip: 0.9
+  sprinkler: 0.75
+  canal: 0.6
+  default: 0.7

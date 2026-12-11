@@ -105,7 +105,7 @@ def test_helpers():
 def test_ec_dat_clean_all_fixtures(data, tmp_path):
     out = tmp_path / "processed"
     assert clean.main(["--data-dir", str(data), "--out-dir", str(out)]) == 0
-    report = {r["name"]: r for r in json.loads((out / "_report.json").read_text())}
+    report = {r["name"]: r for r in json.loads((out / "_report.json").read_text(encoding="utf-8"))}
 
     crops = pd.read_parquet(out / "crop_recommendation.parquet")
     assert sorted(crops["crop"]) == ["maize", "rice", "rice"]  # pH 14 dropped, duplicate dropped
@@ -142,12 +142,12 @@ def test_ec_dat_clean_all_fixtures(data, tmp_path):
     assert pd.read_parquet(out / "yield_district.parquet")["district"].iloc[0] == "Krishna"
     assert len(pd.read_parquet(out / "timeseries_tfsmag.parquet")) == 2
     assert all(r["status"] != "failed" for r in report.values())
-    md = (out / "_report.md").read_text()
+    md = (out / "_report.md").read_text(encoding="utf-8")
     assert "## crop_recommendation" in md and "| qa_kcc | ok |" in md
 
 
 def test_max_rows_and_only(data, tmp_path):
     out = tmp_path / "p"
     clean.main(["--data-dir", str(data), "--out-dir", str(out), "--only", "qa_kisanvaani", "--max-rows", "1"])
-    report = json.loads((out / "_report.json").read_text())
+    report = json.loads((out / "_report.json").read_text(encoding="utf-8"))
     assert [r["name"] for r in report] == ["qa_kisanvaani"] and report[0]["rows_in"] == 1

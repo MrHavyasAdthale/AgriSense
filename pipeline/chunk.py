@@ -630,6 +630,16 @@ def run(data_dir: Path, out: Path, only: list[str] | None, max_rows: int | None)
 
 
 def write_report(reports: list[Report], out: Path) -> Path:
+    # an --only run updates its sources and keeps the other sources' lines from the last report
+    old = out / "_chunk_report.json"
+    if old.exists():
+        names = {r.name for r in reports}
+        try:
+            kept = [Report(**r) for r in json.loads(old.read_text(encoding="utf-8")) if r["name"] not in names]
+        except (ValueError, TypeError, KeyError):
+            kept = []
+        order = [s.name for s in QA_SOURCES] + list(PDFS) + ["curated_notes", "disease_info"]
+        reports = sorted(kept + reports, key=lambda r: order.index(r.name) if r.name in order else len(order))
     total = sum(r.chunks for r in reports if r.name != "disease_info")
     core = sum(r.core for r in reports)
     lines = ["# Phase 2 chunking report", "", f"Total chunks: {total:,}. Core (deploy) chunks: {core:,}.", "",

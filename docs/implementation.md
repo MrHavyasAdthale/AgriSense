@@ -23,7 +23,7 @@ flowchart LR
 | --- | --- | --- |
 | 0 | Setup | Done (PR 1) |
 | 1 | Load and clean the data | Done: `python -m pipeline.clean`, 16 datasets cleaned (P1.1) |
-| 2 | Chunking | In progress: structure-aware chunking, `python -m pipeline.chunk` (P2.2) |
+| 2 | Chunking | Done: `python -m pipeline.chunk`, 428k chunks, 47,974 in the deploy index (P2.2) |
 | 3 | Embeddings and vector database | Partly done: ChromaDB upsert works; full embedding run not yet done |
 | 4 | Retrieval | Not started |
 | 5 | Generation with Groq | Not started |

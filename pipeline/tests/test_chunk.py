@@ -111,6 +111,13 @@ def test_ec_chk_rules(data, tmp_path):
     assert "Total chunks" in report and "```" in report
 
 
+def test_only_run_keeps_other_report_lines(data, tmp_path):
+    out = run(data, tmp_path)
+    run(data, tmp_path, "--only", "qa_kisanvaani")
+    report = (out / "_chunk_report.md").read_text(encoding="utf-8")
+    assert "| qa_crop_disease |" in report and "| qa_kisanvaani |" in report
+
+
 def test_ec_chk_ids_are_stable(data, tmp_path):
     a = pd.read_parquet(run(data, tmp_path / "a") / "qa_agriground.parquet")
     b = pd.read_parquet(run(data, tmp_path / "b") / "qa_agriground.parquet")

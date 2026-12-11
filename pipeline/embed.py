@@ -41,6 +41,7 @@ Embedder = Callable[[list[str]], np.ndarray]
 _MODELS: dict[str, Embedder] = {}
 DEVICE = "auto"   # auto -> NVIDIA GPU (CUDA) when torch can see one, else CPU
 PROGRESS_EVERY = 5000
+GPU_BATCH = 512   # fills a 6 GB laptop GPU with MiniLM in fp16; lower with --gpu-batch if it runs out of memory
 ENCODE_BATCH = 32  # measured: 32 beats 64/128 on laptop CPUs
 
 
@@ -68,7 +69,7 @@ def get_embedder(model_name: str) -> Embedder:
     """Loads a sentence-transformers model once (CPU is fine) and returns texts -> unit vectors."""
     if model_name not in _MODELS:
         model = _load(model_name)
-        batch = 256 if model.device.type == "cuda" else ENCODE_BATCH
+        batch = GPU_BATCH if model.device.type == "cuda" else ENCODE_BATCH
 
         def encode(texts: list[str]) -> np.ndarray:
             parts, started = [], time.time()
@@ -280,10 +281,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--export-core", action="store_true", help="write data/chroma_core (+ .zip) for hosting")
     ap.add_argument("--max-rows", type=int)
     ap.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto",
-                    help="cuda needs the CUDA build of torch (see docs/implementation.md, Phase 3)")
+                    help="cuda needs the CUDA build of torch (see docs/implementation.md, Phase 3); "
+                         "set CUDA_VISIBLE_DEVICES to pick a GPU")
+    ap.add_argument("--gpu-batch", type=int, default=GPU_BATCH)
     args = ap.parse_args(argv)
-    global DEVICE
+    global DEVICE, GPU_BATCH
     DEVICE = args.device
+    GPU_BATCH = args.gpu_batch
 
     chunks_dir = args.data_dir / "processed" / "chunks"
     cache_dir = args.data_dir / "processed" / "embeddings"

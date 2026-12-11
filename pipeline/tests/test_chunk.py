@@ -130,10 +130,14 @@ def test_disease_info(data, tmp_path):
 
 
 def test_icar_title_after_bullets():
-    page = ("6\nICAR TECHNOLOGIES: BIOPESTICIDES\n y Microbial constituent: Bacillus thuringiensis var. kurstaki \n"
-            "ICAR-NBAIR BT25 \n y Type: Liquid; 1 × 108 cfu/mL\n y benefits:\n \x8a 85-90% reduction in pest\n"
-            "6. Shatpada Armour\nContact:\nDirector, ICAR-NBAIR\n y Microbial constituent: Beauveria bassiana\n"
-            "7. Next Product\n")
-    blocks = chunk.parse_icar([(20, page)])
-    assert [b["title"] for b in blocks] == ["6. Shatpada Armour", "7. Next Product"]
-    assert "kurstaki ICAR-NBAIR BT25" in blocks[0]["text"] and "Beauveria" in blocks[1]["text"]
+    p1 = ("6\nICAR TECHNOLOGIES: BIOPESTICIDES\n y Microbial constituent: Bacillus thuringiensis var. kurstaki \n"
+          "ICAR-NBAIR BT25 \n y Type: Liquid; 1 × 108 cfu/mL\n y benefits:\n \x8a 85-90% reduction in pest\n"
+          "6. Shatpada Armour\nContact:\nDirector, ICAR-NBAIR\n")
+    p2 = " y Microbial constituent: Beauveria bassiana\n y Shelf life: 12 months\n"
+    p3 = " y benefits: 30% more yield\n7. Next Product\n"
+    toc = "1. Alpha\n2. Beta\n3. Gamma\n"
+    foreword = "FOREWORD\nBiopesticides have a huge role to play.\n"
+    blocks = chunk.parse_icar([(2, foreword), (3, toc), (20, p1), (21, p2), (22, p3)])
+    assert [b["title"] for b in blocks] == ["Introduction", "6. Shatpada Armour", "7. Next Product"]
+    assert blocks[2]["page"] == 21 and "30% more yield" in blocks[1]["text"]
+    assert "kurstaki ICAR-NBAIR BT25" in blocks[1]["text"] and "Beauveria" in blocks[2]["text"]

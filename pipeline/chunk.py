@@ -386,43 +386,55 @@ def parse_cibrc(pages: Iterable[tuple[int, str]]) -> list[dict]:
     return [p for p in products if p["rows"]]
 
 
-# ICAR biopesticide book: bullets (" y ...") come first, then the "6. Shatpada Armour" title, then a figure
-# caption and contact lines. A block ends when bullets start again after a title.
+# ICAR biopesticide book: one technology per page or two. Its "6. Shatpada Armour" title sits on the same
+# page as its bullets (" y ..."), usually after them, so blocks are built page by page: a page with a title
+# closes the block (pages without a title before it are its continuation). Pages with several titles are the
+# table of contents and are skipped.
 ICAR_TITLE = re.compile(r"^\d{1,3}\.\s+[A-Z][\w .,&()'’-]{2,80}$")
 ICAR_NOISE = re.compile(r"^(?:ICAR TECHNOLOGIES:.*|[ivxlc]+|\d{1,3}|Control\s*Treated)$", re.IGNORECASE)
 
 
+def _icar_page(text: str) -> tuple[list[str], list[str]]:
+    lines: list[str] = []
+    titles: list[str] = []
+    for raw in text.splitlines():
+        bullet = raw.lstrip().startswith(("y ", "\x8a"))
+        line = re.sub(r"\s+", " ", raw.replace("\x8a", "–")).strip()
+        if not line or ICAR_NOISE.match(line):
+            continue
+        if bullet and line.startswith("y "):
+            line = "• " + line[2:]
+        if not bullet and ICAR_TITLE.match(line):
+            titles.append(line)
+            continue
+        if bullet or not lines:
+            lines.append(line)
+        else:
+            lines[-1] += " " + line  # re-join wrapped lines
+    return lines, titles
+
+
 def parse_icar(pages: Iterable[tuple[int, str]]) -> list[dict]:
     blocks: list[dict] = []
-    lines: list[str] = []
-    title, page_start, seen_title = "", None, False
-
-    def close():
-        body = "\n".join(lines).strip()
-        if body:
-            blocks.append({"title": title or "Introduction", "page": page_start, "text": body})
-
+    pending: list[str] = []
+    pending_page = None
     for page_no, text in pages:
-        for raw in text.splitlines():
-            bullet = raw.lstrip().startswith(("y ", "\x8a"))
-            line = re.sub(r"\s+", " ", raw.replace("\x8a", "–")).strip()
-            if not line or ICAR_NOISE.match(line):
-                continue
-            if bullet and line.startswith("y "):
-                line = "• " + line[2:]
-            if ICAR_TITLE.match(line) and not bullet:
-                title, seen_title = line, True
-                continue
-            if bullet and seen_title:  # next technology starts
-                close()
-                lines, title, page_start, seen_title = [], "", None, False
-            if page_start is None:
-                page_start = page_no
-            if bullet or not lines:
-                lines.append(line)
-            else:
-                lines[-1] += " " + line  # re-join wrapped lines
-    close()
+        lines, titles = _icar_page(text)
+        if len(titles) > 2:
+            continue  # table of contents
+        has_bullets = any(line.startswith(("•", "–")) for line in lines)
+        if has_bullets and pending and not any(line.startswith("•") for line in pending):
+            # prose pages (foreword, contents, intro) before a technology's bullets
+            blocks.append({"title": "Introduction", "page": pending_page, "text": "\n".join(pending)})
+            pending, pending_page = [], None
+        if pending_page is None and lines:
+            pending_page = page_no
+        pending += lines
+        if titles and pending:
+            blocks.append({"title": titles[0], "page": pending_page, "text": "\n".join(pending)})
+            pending, pending_page = [], None
+    if pending:
+        blocks.append({"title": "Other", "page": pending_page, "text": "\n".join(pending)})
     return blocks
 
 

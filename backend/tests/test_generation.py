@@ -164,3 +164,10 @@ def test_ask_endpoint_falls_back_with_no_key(client, seeded, db, monkeypatch):
     body = r.json()
     assert body["mode"] == "sources_only" and body["chunks"] and body["chunks"][0]["url"]
     assert client.get("/api/ask/usage").json()["by_status"]["no_key"]["requests"] >= 1
+
+
+def test_reasoning_cut_off_falls_back(groq, db):
+    groq((200, {"choices": [{"message": {"role": "assistant", "content": ""}, "finish_reason": "length"}],
+                "usage": {"total_tokens": 1500}}, None))
+    res = generation.answer(db, search_result(), now=NOW)
+    assert res["mode"] == "sources_only" and res["fallback_reason"] == "truncated"

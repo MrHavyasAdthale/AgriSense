@@ -311,7 +311,7 @@ class LlmUsage(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     model: Mapped[str] = mapped_column(String(60))
-    status: Mapped[str] = mapped_column(String(20))  # ok / rejected_no_source / rate_limited / error / no_key / budget
+    status: Mapped[str] = mapped_column(String(20))  # ok / rejected_no_source / rate_limited / truncated / error / no_key / budget
     prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)
     completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
     total_tokens: Mapped[int] = mapped_column(Integer, default=0)

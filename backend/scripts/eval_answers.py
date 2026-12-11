@@ -29,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--chroma-path", type=Path, default=REPO / "data" / "chroma_core")
     ap.add_argument("--questions", type=Path, default=REPO / "pipeline" / "eval_questions.yaml")
     ap.add_argument("--limit", type=int, default=0, help="only the first N questions")
-    ap.add_argument("--sleep", type=float, default=12.0, help="seconds between Groq calls (8K TPM free tier)")
+    ap.add_argument("--sleep", type=float, default=15.0, help="seconds between Groq calls (8K TPM free tier)")
     ap.add_argument("--out", type=Path, default=REPO / "data" / "processed" / "retrieval" / "_answer_eval_report.md")
     args = ap.parse_args(argv)
 
@@ -60,9 +60,11 @@ def main(argv: list[str] | None = None) -> int:
                          "cited": res.get("cited", []), "tokens": res.get("tokens", 0), "language": res["language"],
                          "answer": res.get("answer") or res.get("message") or "",
                          "sources": [f"[{s['n']}] {s['source']} {s['url']}" for s in res.get("sources", [])]})
-            print(f"[{res['mode']}] tokens={res.get('tokens', 0)} cited={res.get('cited')} {item['q']}", flush=True)
+            print(f"[{res['mode']}{' ' + res['fallback_reason'] if res.get('fallback_reason') else ''}] "
+                  f"tokens={res.get('tokens', 0)} cited={res.get('cited')} {item['q']}", flush=True)
 
-        # Fallback 1: key removed
+        # Fallback 1: key removed (cache cleared first, or the cached answer would be returned)
+        db.query(AnswerCache).delete()
         probe = knowledge.search("how to control whitefly in chilli")
         key = settings.groq_api_key
         settings.groq_api_key = None

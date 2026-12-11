@@ -133,7 +133,11 @@ def call_groq(messages: list[dict]) -> tuple[str, dict, int]:
     if resp.status_code >= 400:
         raise GroqError("error", f"HTTP {resp.status_code}")
     data = resp.json()
-    text = (data["choices"][0]["message"].get("content") or "").strip()
+    choice = data["choices"][0]
+    text = (choice["message"].get("content") or "").strip()
+    if not text and choice.get("finish_reason") == "length":
+        # gpt-oss spent the whole completion budget on reasoning
+        raise GroqError("truncated", f"tokens {(data.get('usage') or {}).get('total_tokens')}")
     return text, data.get("usage") or {}, latency
 
 
@@ -184,6 +188,7 @@ FALLBACK_NOTES = {
     "rate_limited": "The AI service is busy. Here is what the knowledge base says, with sources.",
     "budget": "Today's free AI limit is used up. Here is what the knowledge base says, with sources.",
     "error": "The AI service is not reachable. Here is what the knowledge base says, with sources.",
+    "truncated": "The AI answer was cut off. Here is what the knowledge base says, with sources.",
     "rejected_no_source": "The AI answer did not cite a source, so it was not shown. Here are the sources instead.",
 }
 

@@ -2,11 +2,11 @@
 base_url: https://api.groq.com/openai/v1
 model: openai/gpt-oss-20b
 reasoning_effort: low            # gpt-oss reasoning tokens count against the limit: keep it low
-max_completion_tokens: 700       # includes reasoning tokens
+max_completion_tokens: 1000      # includes reasoning tokens; too low and gpt-oss returns no text
 temperature: 0.2
 timeout_s: 30
 retry_backoff_s: 2               # one retry on 429, waiting retry-after (capped) or this
-retry_max_wait_s: 8
+retry_max_wait_s: 15
 daily_token_budget: 200000       # Groq free tier for gpt-oss-20b: 200K tokens/day, 8K tokens/min, 30 req/min
 target_avg_tokens: 2500          # Phase 5 exit criterion, reported by /api/ask/usage
 cache_hours: 24                  # cached answers are reused for a day (plot readings change)

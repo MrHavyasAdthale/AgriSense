@@ -1,7 +1,8 @@
 # Phase 4 knowledge search (spec M13).
 top_k: 5
-candidates: 20                   # fetched per query before re-ranking
-min_score: 0.35                  # cosine similarity; below it the result is "not found"
+candidates: 30                   # fetched per query before re-ranking and the license filter
+min_score: 0.5                   # cosine similarity; below it the result is "not found"
+                                 # (PC check: real questions top 0.59-0.89, off-topic 0.38-0.46)
 collections:
   en: {name: agri_knowledge, model: sentence-transformers/all-MiniLM-L6-v2}
   indic: {name: agri_knowledge_indic, model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
@@ -15,5 +16,28 @@ organic_words: [organic, neem, azadirachtin, trichoderma, beauveria, metarhizium
                 verticillium, botanical, bio-pesticide, biopesticide, biocontrol, bio-control, cultural,
                 pheromone, trap, sticky trap, vermicompost, jeevamrut, panchagavya, rotate, rotation, resistant variet,
                 remove infected, destroy infected, uproot, mulch]   # G5: organic or non-chemical options
+# English questions must mention at least one farming word (prefix match), otherwise "not found".
+# A score cut-off alone can't do this: "how to bake a chocolate cake" scores 0.72 against recipe-like chunks.
+# Indic-script questions skip this check. Add words freely.
+domain_words: [farm, field, crop, soil, seed, sow, plant, leaf, leaves, root, stem, fruit, flower, grain, vegetable,
+               pest, insect, disease, fung, blight, rot, wilt, mildew, rust, spot, virus, bacteri, weed, fertili,
+               manure, compost, vermi, urea, npk, dap, nitrogen, phosph, potash, potassium, zinc, micronutrient,
+               irrigat, water, rain, drip, sprinkler, moisture, drought, flood, monsoon, kharif, rabi, zaid, season,
+               harvest, yield, spray, pesticide, fungicide, insecticide, herbicide, neem, organic, bio, trichoderma,
+               beauveria, aphid, worm, borer, bollworm, whitefly, mite, thrips, hopper, locust, caterpillar, larva,
+               scab, blast, nematode, smut, mosaic, canker, lime, liming, acidic, alkaline, saline, ph, ec, ET0,
+               evapotranspiration, mulch, nursery, transplant, graft, prun, greenhouse, polyhouse, tillage, plough,
+               plow, tractor, rotation, intercrop, cattle, cow, buffalo, goat, sheep, poultry, dairy, livestock,
+               fodder, bee, mandi, msp, agri, garden, orchard, plantation, paddy, dhan, millet, pulse, legume,
+               oilseed, horticulture, kvk, extension,
+               rice, wheat, maize, corn, jowar, sorghum, bajra, ragi, tomato, potato, onion, chilli, chili, capsicum,
+               cotton, sugarcane, groundnut, peanut, soybean, chickpea, gram, pigeonpea, tur, arhar, lentil, bean,
+               mustard, sunflower, banana, mango, grape, apple, orange, mousambi, papaya, coconut, pomegranate,
+               watermelon, muskmelon, coffee, jute, cherry, peach, strawberry, squash, berry, sweet potato, okra,
+               brinjal, eggplant, cauliflower, cabbage, garlic, ginger, turmeric, cucumber, peas, carrot, sesame,
+               castor, tobacco, tea, rubber, arecanut, cashew, cardamom, pepper, barley, cassava, tapioca, lemon,
+               guava, citrus]
 # Sources kept out of app answers (license not stated; see datasets/README).
+# Filtered after the vector search: a ChromaDB "$nin" filter over 400k chunks turns the query into a
+# full scan (1.7 s on the PC); post-filtering keeps it fast.
 exclude_sources: [vancouverevs/adaption-afriadapt-agri-qa]

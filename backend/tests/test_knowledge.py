@@ -94,8 +94,23 @@ def test_crop_filter_prefers_plot_crop(kb):
 
 
 def test_low_relevance_returns_not_found(kb):
-    res = knowledge.search("who won the cricket world cup")
+    res = knowledge.search("tomato smartphone price comparison")  # farming word, but nothing similar
     assert res["found"] is False and res["results"] == [] and res["message"]
+
+
+@pytest.mark.parametrize("q", ["who won the cricket world cup in 2011", "how to bake a chocolate cake",
+                               "python list comprehension syntax", "best smartphone under 20000 rupees"])
+def test_off_topic_questions_are_not_found(kb, q):
+    res = knowledge.search(q)
+    assert res["found"] is False and "farming" in res["message"]
+
+
+@pytest.mark.parametrize("q", ["brown rings on tomato leaves", "my soil is too acidic, how do I correct the pH",
+                               "how much water does a crop need, reference evapotranspiration",
+                               "when is wheat ready to harvest", "how to prepare vermicompost at home",
+                               "what is crop rotation", "pink bollworm in cotton"])
+def test_farming_questions_pass_the_domain_check(q):
+    assert knowledge.is_farming_question(q)
 
 
 def test_treatment_questions_put_official_and_organic_first(kb):

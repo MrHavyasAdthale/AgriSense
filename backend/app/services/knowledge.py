@@ -109,6 +109,17 @@ def is_organic(text: str) -> bool:
     return any(w in low for w in load_rules("retrieval")["organic_words"])
 
 
+def is_farming_question(question: str) -> bool:
+    low = question.lower()
+    return any(re.search(rf"\b{re.escape(w.lower())}", low) for w in load_rules("retrieval")["domain_words"])
+
+
+def _not_found(question: str, collection: str, crop_key: str | None, message: str, started: float) -> dict:
+    return {"question": question, "found": False, "collection": collection, "crop": crop_key,
+            "treatment_question": False, "results": [], "message": message,
+            "took_ms": round((time.perf_counter() - started) * 1000, 1)}
+
+
 def _where(*conditions: dict | None) -> dict | None:
     conds = [c for c in conditions if c]
     if not conds:
@@ -123,25 +134,28 @@ def search(question: str, crop: str | None = None, disease: str | None = None, t
     started = time.perf_counter()
     group = language_group(question)
     coll_cfg = cfg["collections"][group]
+    crop_key = crop_id(crop) if crop else None
+    if group == "en" and not is_farming_question(question):
+        return _not_found(question, coll_cfg["name"], crop_key,
+                          "This does not look like a farming question. Please ask about crops, soil, water, "
+                          "pests, diseases, weather or markets.", started)
     vector = get_embedder(coll_cfg["model"])([question])[0]
     collection = get_client().get_collection(coll_cfg["name"])
 
-    crop_key = crop_id(crop) if crop else None
-    exclude = {"source": {"$nin": cfg["exclude_sources"]}} if cfg.get("exclude_sources") else None
-    narrow = _where(exclude,
-                    {"crop": {"$in": [crop_key, "general"]}} if crop_key else None,
+    excluded = set(cfg.get("exclude_sources") or [])
+    narrow = _where({"crop": {"$in": [crop_key, "general"]}} if crop_key else None,
                     {"disease": disease} if disease else None,
                     {"topic": topic} if topic else None)
     queries = [narrow]
-    if narrow != exclude:
-        queries.append(exclude)  # top up with chunks that have no crop / disease tag
+    if narrow is not None:
+        queries.append(None)  # top up with chunks that have no crop / disease tag
 
     hits: dict[str, dict] = {}
     for where in queries:
         res = collection.query(query_embeddings=[vector], n_results=cfg["candidates"], where=where,
                                include=["documents", "metadatas", "distances"])
         for cid, doc, meta, dist in zip(res["ids"][0], res["documents"][0], res["metadatas"][0], res["distances"][0]):
-            if cid not in hits:
+            if cid not in hits and (meta or {}).get("source") not in excluded:
                 hits[cid] = {"chunk_id": cid, "text": doc, "meta": meta or {}, "score": 1.0 - dist}
 
     treatment = is_treatment_question(question)
@@ -177,7 +191,7 @@ def search(question: str, crop: str | None = None, disease: str | None = None, t
            "treatment_question": treatment, "results": results, "took_ms": round(took, 1)}
     if not results:
         out["message"] = ("No matching knowledge found for this question. Please ask a local agriculture officer "
-                          "or Krishi Vigyan Kendra.")
+                          "or Krishi Vigyan Kendra (KVK).")
     if any(r["may_contain_dose"] for r in results):
         out["dose_note"] = "Some results mention doses: follow the product label or official guidance only (N3)."
     return out

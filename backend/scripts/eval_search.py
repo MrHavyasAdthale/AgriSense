@@ -20,6 +20,9 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 OFF_TOPIC = ["who won the cricket world cup in 2011", "best smartphone under 20000 rupees",
              "how to bake a chocolate cake", "python list comprehension syntax"]
+CROP_QUESTIONS = [("Tomato", "leaves have brown spots, what should I do"), ("Paddy", "how to control stem borer"),
+                  ("Chilli", "flowers are dropping"), ("Cotton", "how much fertilizer at flowering"),
+                  ("Maize", "fall armyworm control")]
 
 
 def relevant(text: str, all_of: list[list[str]]) -> bool:
@@ -65,6 +68,17 @@ def main(argv: list[str] | None = None) -> int:
         latencies.append((time.perf_counter() - t) * 1000)
         off.append({"q": q, "found": res["found"], "top_score": res["results"][0]["score"] if res["results"] else None})
 
+    # The app usually searches with the plot's crop as a filter: time those too.
+    crop_rows = []
+    for crop, q in CROP_QUESTIONS:
+        t = time.perf_counter()
+        res = knowledge.search(q, crop=crop, k=cfg_k)
+        ms = (time.perf_counter() - t) * 1000
+        latencies.append(ms)
+        missing_url += sum(1 for r in res["results"] if not (r["source"] and r["url"]))
+        crop_rows.append({"crop": crop, "q": q, "ms": ms, "n": len(res["results"]),
+                          "crop_hits": sum(r["crop"] == res["crop"] for r in res["results"])})
+
     english = [r for r in rows if r["collection"] == "agri_knowledge"]
     hits = sum(r["rank"] is not None for r in english)
     rate = hits / len(english) if english else 0
@@ -83,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
     for i, r in enumerate(rows, 1):
         lines.append(f"| {i} | {r['q']} | {r['collection']} | {r['rank'] or 'FAIL'} | {r['top_score']} | "
                      f"{r['source']} | {r['url']} |")
+    lines += ["", "| Crop filter | Question | ms | Results | Crop-tagged results |", "|---|---|---:|---:|---:|"]
+    lines += [f"| {c['crop']} | {c['q']} | {c['ms']:.0f} | {c['n']} | {c['crop_hits']} |" for c in crop_rows]
     lines += ["", "| Off-topic question | Found | Top score |", "|---|---|---:|"]
     lines += [f"| {o['q']} | {o['found']} | {o['top_score']} |" for o in off]
     args.out.parent.mkdir(parents=True, exist_ok=True)

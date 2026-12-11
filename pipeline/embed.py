@@ -271,6 +271,7 @@ def verify_counts(client, chunks_dir: Path, only: list[str] | None) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    global DEVICE, GPU_BATCH
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data-dir", type=Path, default=DATA_DIR)
     ap.add_argument("--chroma-path", type=Path, help="local Chroma folder (default data/chroma)")
@@ -283,9 +284,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto",
                     help="cuda needs the CUDA build of torch (see docs/implementation.md, Phase 3); "
                          "set CUDA_VISIBLE_DEVICES to pick a GPU")
-    ap.add_argument("--gpu-batch", type=int, default=GPU_BATCH)
+    ap.add_argument("--gpu-batch", type=int, default=512)
     args = ap.parse_args(argv)
-    global DEVICE, GPU_BATCH
     DEVICE = args.device
     GPU_BATCH = args.gpu_batch
 

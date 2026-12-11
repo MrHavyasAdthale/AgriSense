@@ -39,7 +39,7 @@ META_FIELDS = ["parent_id", "chunk_no", "n_chunks", "crop", "disease", "topic", 
 
 Embedder = Callable[[list[str]], np.ndarray]
 _MODELS: dict[str, Embedder] = {}
-BACKEND = "torch"
+DEVICE = "auto"   # auto -> NVIDIA GPU (CUDA) when torch can see one, else CPU
 PROGRESS_EVERY = 5000
 ENCODE_BATCH = 32  # measured: 32 beats 64/128 on laptop CPUs
 
@@ -51,19 +51,29 @@ def _load(model_name: str):
 
     import torch
 
-    torch.set_num_threads(os.cpu_count() or 1)  # all logical threads: measured fastest on a Ryzen 7840HS
-    return SentenceTransformer(model_name, device="cpu")
+    device = DEVICE
+    if device == "auto":
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device == "cpu":
+        torch.set_num_threads(os.cpu_count() or 1)  # all logical threads: measured fastest on a Ryzen 7840HS
+    print(f"    {model_name} on {device}" + (f" ({torch.cuda.get_device_name(0)})" if device == "cuda" else ""),
+          flush=True)
+    model = SentenceTransformer(model_name, device=device)
+    if device == "cuda":
+        model.half()  # fp16: about 2x faster on RTX cards; vectors are normalised, so quality is unchanged
+    return model
 
 
 def get_embedder(model_name: str) -> Embedder:
     """Loads a sentence-transformers model once (CPU is fine) and returns texts -> unit vectors."""
     if model_name not in _MODELS:
         model = _load(model_name)
+        batch = 256 if model.device.type == "cuda" else ENCODE_BATCH
 
         def encode(texts: list[str]) -> np.ndarray:
             parts, started = [], time.time()
             for i in range(0, len(texts), PROGRESS_EVERY):
-                parts.append(model.encode(texts[i:i + PROGRESS_EVERY], batch_size=ENCODE_BATCH,
+                parts.append(model.encode(texts[i:i + PROGRESS_EVERY], batch_size=batch,
                                           normalize_embeddings=True, convert_to_numpy=True).astype(np.float32))
                 done = min(i + PROGRESS_EVERY, len(texts))
                 if len(texts) > PROGRESS_EVERY:
@@ -269,7 +279,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--rebuild", action="store_true", help="delete the collections and rebuild from scratch")
     ap.add_argument("--export-core", action="store_true", help="write data/chroma_core (+ .zip) for hosting")
     ap.add_argument("--max-rows", type=int)
+    ap.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto",
+                    help="cuda needs the CUDA build of torch (see docs/implementation.md, Phase 3)")
     args = ap.parse_args(argv)
+    global DEVICE
+    DEVICE = args.device
 
     chunks_dir = args.data_dir / "processed" / "chunks"
     cache_dir = args.data_dir / "processed" / "embeddings"
@@ -294,11 +308,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{path.stem:18} chunks={stats['chunks']:>8,}  {time.time() - t:7.1f}s", flush=True)
     total = time.time() - started
     check = verify_counts(client, chunks_dir, None) if not args.max_rows else None
-    summary = {"seconds": round(total, 1), "sources": report, "count_check": check, "device": "cpu",
-               "backend": BACKEND}
+    summary = {"seconds": round(total, 1), "sources": report, "count_check": check, "device": DEVICE}
     cache_dir.mkdir(parents=True, exist_ok=True)
     (cache_dir / "_embed_report.json").write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
-    print(f"\nDone in {total / 60:.1f} min on CPU.")
+    print(f"\nDone in {total / 60:.1f} min (device: {DEVICE}).")
     if check:
         print(f"Collection counts {check['actual']} vs chunks {check['expected']}: "
               f"{'MATCH' if check['match'] else 'MISMATCH'}")

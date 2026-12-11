@@ -37,8 +37,16 @@ def data(tmp_path, monkeypatch):
          "language": "hi"}]).to_parquet(p / "qa_multilingual.parquet")
     (d / "reference_docs").mkdir()
     (d / "reference_docs" / chunk.PDFS["cibrc_pdf"]["file"]).write_bytes(b"%PDF fake")
-    pages = [(1, "1. ACEPHATE 75% SP\nCotton Aphid 292 g a.i./ha 15 days\nRice Leaf folder 500 g a.i./ha 20 days\n"
-                 "2. IMIDACLOPRID 17.8% SL\nCotton Jassid 25 g a.i./ha 40 days")]
+    # shaped like real pypdf output of the CIB&RC table (pages 3 and 8)
+    pages = [(3, "3 \n \nAzadirachtin 05.00% w/w Min. Neem Extract Concentrates \nTea Caterpillar, Pink mite, \n"
+                 "Red spider mites, Thrips \n- 200.0 400 05 \nRice \n(Paddy) \nBrown plant hopper, Leaf \n"
+                 "folder, Stem borer \n- 200.0 400 05 \nBacillus thuringiensis var. galleriae 1593 M serotype H 59 5b, "
+                 "1.3% flowable concentrate Potency 1500 \nIU/mg \nCabbage & \nCauliflower \nDiamond back moth \n"
+                 "- 06-1.0 500 - \n"),
+             (8, "8 \n \nMetarhizium anisopliae 1.15% WP (1x108 CFU/gm min) Strain No. AAI, Allahabad, Accession No. \n"
+                 "NAIMCC-F-03037. \nChickpea Heliothis armigera 2.5 500 -\n- \nCrop Common name of the \n"
+                 "target organism \nTomato Root-knot nematodes \nTreat the seeds with Trichoderma viride l.5% WP @ 20 \n"
+                 "gm/kg of seeds. \n")]
     monkeypatch.setattr(chunk, "read_pdf_pages", lambda path: pages)
     return d
 
@@ -47,6 +55,13 @@ def run(data, tmp_path, *extra):
     out = tmp_path / "chunks"
     assert chunk.main(["--data-dir", str(data), "--out-dir", str(out), *extra]) == 0
     return out
+
+
+def test_cap_core_keeps_whole_answers():
+    df = pd.DataFrame({"parent_id": ["a", "a", "b", "c", "c", "c"], "core": [True] * 6})
+    kept = chunk.cap_core(df, 3)
+    assert kept.sum() <= 3
+    assert all(kept[df["parent_id"] == p].nunique() == 1 for p in "abc")  # never half an answer
 
 
 def test_split_text_caps_and_overlap():
@@ -75,8 +90,13 @@ def test_ec_chk_rules(data, tmp_path):
 
     pdf = pd.read_parquet(out / "cibrc_pdf.parquet")
     assert pdf["official"].all()
-    for text in pdf["text"]:  # a chunk never mixes two products
-        assert ("ACEPHATE" in text) != ("IMIDACLOPRID" in text)
+    products = ["Azadirachtin", "Bacillus thuringiensis", "Metarhizium"]
+    assert len(pdf) == 3
+    for text in pdf["text"]:  # every chunk names exactly one product
+        assert text.startswith("Product: ") and sum(p in text.split("\n")[0] for p in products) == 1
+    bt = pdf[pdf["text"].str.contains("galleriae")]["text"].iloc[0]
+    assert "IU/mg" in bt.split("\n")[0] and "Cabbage & Cauliflower Diamond back moth" in bt
+    assert "NAIMCC-F-03037" in pdf[pdf["text"].str.contains("Metarhizium")]["text"].iloc[0].split("\n")[0]
 
     notes = pd.read_parquet(out / "curated_notes.parquet")
     assert len(notes) and (notes["chars"] <= chunk.PROSE_MAX).all()
@@ -107,3 +127,13 @@ def test_disease_info(data, tmp_path):
     info = json.loads((out / "disease_info.json").read_text(encoding="utf-8"))
     assert info["Tomato___Early_blight"]["crop"] == "tomato"
     assert set(info["Tomato___Early_blight"]["sections"]) == {"symptoms", "treatment"}
+
+
+def test_icar_title_after_bullets():
+    page = ("6\nICAR TECHNOLOGIES: BIOPESTICIDES\n y Microbial constituent: Bacillus thuringiensis var. kurstaki \n"
+            "ICAR-NBAIR BT25 \n y Type: Liquid; 1 × 108 cfu/mL\n y benefits:\n \x8a 85-90% reduction in pest\n"
+            "6. Shatpada Armour\nContact:\nDirector, ICAR-NBAIR\n y Microbial constituent: Beauveria bassiana\n"
+            "7. Next Product\n")
+    blocks = chunk.parse_icar([(20, page)])
+    assert [b["title"] for b in blocks] == ["6. Shatpada Armour", "7. Next Product"]
+    assert "kurstaki ICAR-NBAIR BT25" in blocks[0]["text"] and "Beauveria" in blocks[1]["text"]

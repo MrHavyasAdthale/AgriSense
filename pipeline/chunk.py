@@ -33,8 +33,10 @@ OVERLAP = 100
 QUESTION_MAX = 300     # a repeated question header is cut to this length
 CIBRC_MAX = 600
 PROSE_MAX = 800
-CORE_AGRILLM = 15_000
 CORE_LIMIT = 50_000
+# Chunk budgets for the big sources in the deploy index (whole answers are kept together).
+# 9.1k crop-disease + 2.4k KisanVaani + 17.3k multilingual + ~0.2k PDFs/notes + these = about 48k.
+CORE_CAPS = {"qa_agriground": 10_000, "qa_agrillm": 9_000}
 LATIN_LANGS = {"en", "sw"}
 
 COLUMNS = ["chunk_id", "parent_id", "chunk_no", "n_chunks", "text", "question", "crop", "disease", "topic",
@@ -282,18 +284,31 @@ def chunk_qa(src: QASource, processed: Path, out: Path, rep: Report, diseases: t
                 "page": None, "core": bool(core.loc[idx]), "chars": len(text),
             })
     chunks = pd.DataFrame(rows, columns=COLUMNS).drop_duplicates("chunk_id")
+    if src.name in CORE_CAPS:
+        chunks["core"] = cap_core(chunks, CORE_CAPS[src.name])
     _finish(chunks, src.name, out, rep)
     return chunks
 
 
 def _agrillm_core(df: pd.DataFrame) -> pd.Series:
-    """Up to 15k crop-tagged turns, near-duplicate questions removed, picked deterministically."""
+    """Crop-tagged turns with near-duplicate questions removed (cap_core then applies the budget)."""
     tagged = df[df["crop"].notna()]
     norm = tagged["question"].str.lower().str.replace(r"[^a-z0-9 ]+", "", regex=True).str.split().str[:12].str.join(" ")
-    tagged = tagged[~norm.duplicated()]
-    order = tagged["question"].map(lambda q: hashlib.md5(q.encode("utf-8")).hexdigest())
-    chosen = order.sort_values().index[:CORE_AGRILLM]
-    return pd.Series(df.index.isin(chosen), index=df.index)
+    return pd.Series(df.index.isin(tagged[~norm.duplicated()].index), index=df.index)
+
+
+def cap_core(chunks: pd.DataFrame, budget: int) -> pd.Series:
+    """Keeps whole answers (all pieces of a parent) in a stable hash order until the chunk budget is used."""
+    core = chunks[chunks["core"]]
+    sizes = core.groupby("parent_id").size()
+    order = sorted(sizes.index, key=lambda p: hashlib.md5(p.encode("utf-8")).hexdigest())
+    keep, used = set(), 0
+    for parent in order:
+        if used + sizes[parent] > budget:
+            continue
+        keep.add(parent)
+        used += sizes[parent]
+    return chunks["parent_id"].isin(keep) & chunks["core"]
 
 
 # --- PDFs ---------------------------------------------------------------------------------------
@@ -308,49 +323,123 @@ PDFS = {
                      license="Government of India publication", topic="biopesticides"),
 }
 
-HEADER_SKIP = re.compile(r"^(page \d+|\d+|s\.? ?no\.?.*|crop|pests?|dosage.*|formulation.*|waiting period.*)$",
-                         re.IGNORECASE)
+# CIB&RC "major uses" table: a product line ("Beauveria bassiana 1.15% WP (1x108 /gm min) Accession No ...")
+# is followed by its rows ("Tomato Fruit borer ..." then "- 2.0 500 -"). Rows belong to the last product
+# seen, also across page breaks. A chunk is always one product + some of its rows.
+FORMULATION = re.compile(
+    r"\d+(?:\.\d+)?\s*%\s*(?:w/w|w/v|WP|SC|GR|AS|EC|SL|WG|WDG|DP|CS|SP|OD|Liquid|flowable|Min\b)", re.IGNORECASE)
+PRODUCT_TAIL = re.compile(r"^(?:Accession|Strain|IU/|NAIMCC|ITCC|MTCC|NBAIR|NCIM|\(?\d{3,}\)?\.?$|[A-Z]{2,}[-–]\S*\d)")
+TABLE_NOISE = re.compile(
+    r"^(?:\d{1,3}|crop\b.*common name.*|target organism|dosage\s*/ha.*|formulation\s+method.*|"
+    r".*page no\.?.*|s\.?\s?no\.?.*|-+)$", re.IGNORECASE)
+NOT_PRODUCT_START = re.compile(r"^(?:treat|apply|mix|and|or|with|spray|soil|seed|the|@)\b", re.IGNORECASE)
+CIBRC_LEGEND = "Columns: crop, target pest, dosage per ha (a.i. and formulation), water (L/ha), waiting period (days)."
 
 
-def is_heading(line: str) -> bool:
-    """Product / section headings: short, mostly upper-case, or numbered like '12. Acephate 75% SP'."""
+def is_product_line(line: str) -> bool:
     text = line.strip()
-    if not (3 <= len(text) <= 90) or HEADER_SKIP.match(text):
-        return False
-    letters = [c for c in text if c.isalpha()]
-    if len(letters) < 3:
-        return False
-    upper = sum(c.isupper() for c in letters) / len(letters)
-    numbered = re.match(r"^\d{1,3}[.)]\s+[A-Z][A-Za-z]", text) is not None
-    return upper > 0.7 or (numbered and len(text) <= 70)
+    return (bool(text) and text[0].isupper() and "@" not in text and not NOT_PRODUCT_START.match(text)
+            and FORMULATION.search(text) is not None and not text.startswith("-"))
 
 
-def pdf_sections(pages: Iterable[tuple[int, str]]) -> list[tuple[str, int, str]]:
-    """(heading, first page, body) groups; a body never crosses a heading."""
-    sections: list[tuple[str, int, str]] = []
-    heading, page_start, lines = "", 1, []
+@lru_cache
+def _row_start() -> re.Pattern:
+    names = sorted((k for k in _crop_lookup() if len(k) >= 3), key=len, reverse=True)
+    return re.compile(r"^(?:" + "|".join(re.escape(n) for n in names) + r")s?\b", re.IGNORECASE)
+
+
+def parse_cibrc(pages: Iterable[tuple[int, str]]) -> list[dict]:
+    """[{product, page, rows: [row text, ...]}] in document order."""
+    products: list[dict] = []
+    current: dict | None = None
+    row: list[str] = []
+    absorbing = False
+
+    def close_row():
+        if current is not None and row:
+            current["rows"].append(" ".join(row))
+        row.clear()
+
     for page_no, text in pages:
         for raw in text.splitlines():
-            line = re.sub(r"[ \t]+", " ", raw).strip()
-            if not line:
+            line = re.sub(r"\s+", " ", raw).strip()
+            if not line or TABLE_NOISE.match(line):
                 continue
-            if is_heading(line):
-                if lines:
-                    sections.append((heading, page_start, "\n".join(lines)))
-                heading, page_start, lines = line, page_no, []
-            else:
-                if not lines:
-                    page_start = page_no
+            if is_product_line(line):
+                close_row()
+                current = {"product": line, "page": page_no, "rows": []}
+                products.append(current)
+                absorbing = True
+                continue
+            if absorbing and PRODUCT_TAIL.match(line):
+                current["product"] += " " + line
+                continue
+            absorbing = False
+            if current is None:
+                continue  # contents pages before the first product
+            if _row_start().match(line) and row and not row[-1].endswith(("(", ",", "&", "and")):
+                close_row()
+            row.append(line)
+            if line.startswith("- ") or re.match(r"^-\s*\d", line) or line in ("NA", "N.A."):
+                close_row()
+    close_row()
+    return [p for p in products if p["rows"]]
+
+
+# ICAR biopesticide book: bullets (" y ...") come first, then the "6. Shatpada Armour" title, then a figure
+# caption and contact lines. A block ends when bullets start again after a title.
+ICAR_TITLE = re.compile(r"^\d{1,3}\.\s+[A-Z][\w .,&()'’-]{2,80}$")
+ICAR_NOISE = re.compile(r"^(?:ICAR TECHNOLOGIES:.*|[ivxlc]+|\d{1,3}|Control\s*Treated)$", re.IGNORECASE)
+
+
+def parse_icar(pages: Iterable[tuple[int, str]]) -> list[dict]:
+    blocks: list[dict] = []
+    lines: list[str] = []
+    title, page_start, seen_title = "", None, False
+
+    def close():
+        body = "\n".join(lines).strip()
+        if body:
+            blocks.append({"title": title or "Introduction", "page": page_start, "text": body})
+
+    for page_no, text in pages:
+        for raw in text.splitlines():
+            bullet = raw.lstrip().startswith(("y ", "\x8a"))
+            line = re.sub(r"\s+", " ", raw.replace("\x8a", "–")).strip()
+            if not line or ICAR_NOISE.match(line):
+                continue
+            if bullet and line.startswith("y "):
+                line = "• " + line[2:]
+            if ICAR_TITLE.match(line) and not bullet:
+                title, seen_title = line, True
+                continue
+            if bullet and seen_title:  # next technology starts
+                close()
+                lines, title, page_start, seen_title = [], "", None, False
+            if page_start is None:
+                page_start = page_no
+            if bullet or not lines:
                 lines.append(line)
-    if lines:
-        sections.append((heading, page_start, "\n".join(lines)))
-    return sections
+            else:
+                lines[-1] += " " + line  # re-join wrapped lines
+    close()
+    return blocks
 
 
 def read_pdf_pages(path: Path) -> list[tuple[int, str]]:
     from pypdf import PdfReader
 
     return [(i, page.extract_text() or "") for i, page in enumerate(PdfReader(path).pages, start=1)]
+
+
+def _pdf_row(name, spec, parent, i, n, text, page, diseases):
+    return {
+        "chunk_id": stable_id(parent, i), "parent_id": parent, "chunk_no": i, "n_chunks": n,
+        "text": text, "question": None, "crop": tag_crop(text), "disease": tag_disease(diseases, text),
+        "topic": spec["topic"], "language": "en", "region": "IN", "source": spec["source"],
+        "license": spec["license"], "may_contain_dose": may_contain_dose(text), "official": True,
+        "page": page, "core": True, "chars": len(text),
+    }
 
 
 def chunk_pdf(name: str, spec: dict, pdf_dir: Path, out: Path, rep: Report, diseases) -> pd.DataFrame | None:
@@ -360,29 +449,38 @@ def chunk_pdf(name: str, spec: dict, pdf_dir: Path, out: Path, rep: Report, dise
         return None
     pages = read_pdf_pages(path)
     rep.rows_in = len(pages)
-    sections = pdf_sections(pages)
-    rep.rows_used = len(sections)
     rows = []
-    for s_no, (heading, page, body) in enumerate(sections):
-        if spec["kind"] == "table":
-            # keep row lines whole: pack lines, never across a product heading
-            text = body.replace("\n", "\n\n")
-        else:
-            text = re.sub(r"(?<![.!?:])\n(?=[a-z(])", " ", body)  # re-join wrapped prose lines
-        prefix = f"{heading}\n" if heading else ""
-        parent = stable_id(name, s_no, heading)
-        pieces = split_text(text, spec["max_chars"] - len(prefix), overlap=0 if spec["kind"] == "table" else OVERLAP)
-        for i, piece in enumerate(pieces):
-            chunk = prefix + piece
-            rows.append({
-                "chunk_id": stable_id(parent, i), "parent_id": parent, "chunk_no": i, "n_chunks": len(pieces),
-                "text": chunk, "question": None, "crop": tag_crop(chunk), "disease": tag_disease(diseases, chunk),
-                "topic": spec["topic"], "language": "en", "region": "IN", "source": spec["source"],
-                "license": spec["license"], "may_contain_dose": may_contain_dose(chunk), "official": True,
-                "page": page, "core": True, "chars": len(chunk),
-            })
+    if spec["kind"] == "table":
+        products = parse_cibrc(pages)
+        rep.rows_used = len(products)
+        for p_no, prod in enumerate(products):
+            header = f"Product: {prod['product']}\n{CIBRC_LEGEND}\n"
+            budget = max(spec["max_chars"] - len(header), 150)
+            groups, current = [], ""
+            for r in prod["rows"]:
+                r = r if len(r) <= budget else r[: budget - 1] + "…"
+                if current and len(current) + 1 + len(r) > budget:
+                    groups.append(current)
+                    current = r
+                else:
+                    current = f"{current}\n{r}" if current else r
+            if current:
+                groups.append(current)
+            parent = stable_id(name, p_no, prod["product"])
+            for i, g in enumerate(groups):
+                rows.append(_pdf_row(name, spec, parent, i, len(groups), header + g, prod["page"], diseases))
+        rep.notes.append(f"{len(products)} products from {len(pages)} pages; every chunk names its product")
+    else:
+        blocks = parse_icar(pages)
+        rep.rows_used = len(blocks)
+        for b_no, block in enumerate(blocks):
+            prefix = f"{block['title']}\n"
+            pieces = split_text(block["text"].replace("\n", "\n\n"), spec["max_chars"] - len(prefix))
+            parent = stable_id(name, b_no, block["title"])
+            for i, piece in enumerate(pieces):
+                rows.append(_pdf_row(name, spec, parent, i, len(pieces), prefix + piece, block["page"], diseases))
+        rep.notes.append(f"{len(blocks)} technology blocks from {len(pages)} pages")
     chunks = pd.DataFrame(rows, columns=COLUMNS)
-    rep.notes.append(f"{len(sections)} headed sections from {len(pages)} pages")
     _finish(chunks, name, out, rep)
     return chunks
 

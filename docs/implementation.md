@@ -25,7 +25,7 @@ flowchart LR
 | 1 | Load and clean the data | Done: `python -m pipeline.clean`, 16 datasets cleaned (P1.1) |
 | 2 | Chunking | Done: `python -m pipeline.chunk`, 428k chunks, 47,974 in the deploy index (P2.2) |
 | 3 | Embeddings and vector database | Done: 428,026 chunks in ChromaDB (count matches), 20/20 test questions in top 5, CPU or GPU (P3) |
-| 4 | Retrieval | Not started |
+| 4 | Retrieval | Done (PC check: 20/20 top-5, warm search ≤ 300 ms full index, ≤ 50 ms core) |
 | 5 | Generation with Groq | Not started |
 | 6 | Guardrails | Partly done: sensor fault handling (G4) only |
 | 7 | UI | Partly done: app skeleton with 5 tabs |

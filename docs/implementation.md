@@ -188,8 +188,9 @@ ChromaDB.
 **Tasks**
 
 - Embed with `all-MiniLM-L6-v2` (English) in batches of 500; use the multilingual MiniLM model for Telugu/Hindi chunks.
-- Upsert into the `agri_knowledge` collection with metadata; record the model name and date in collection metadata.
-- Optional `scan_embeddings` collection for similar past leaf scans.
+- Upsert into the `agri_knowledge` collection with metadata; record the model name and date in collection metadata. Indian-language chunks go to `agri_knowledge_indic`, because the multilingual model's vectors live in a different space.
+- Command: `python -m pipeline.embed` (vectors cached in `data/processed/embeddings/`, local Chroma in `data/chroma`, or `--host` for the compose server); `--rebuild` rebuilds from scratch; `--export-core` writes the deploy copy; `python -m pipeline.eval_retrieval` runs the 20-question check in `pipeline/eval_questions.yaml`.
+- Optional `scan_embeddings` collection for similar past leaf scans (deferred to Phase 7, when real camera scans exist).
 - Keep ChromaDB to knowledge only: no readings or prices (N11).
 - Script to rebuild the collection from scratch, and to export it for hosting (Phase 9).
 

@@ -13,4 +13,4 @@ pandas==3.1.2
 pyarrow==26.0.1
 pypdf==7.3.1
 huggingface_hub==2.7.0
-chromadb-client==1.5.9
+chromadb==1.5.9  # full package: local PersistentClient for Phase 3 (pipeline.embed)

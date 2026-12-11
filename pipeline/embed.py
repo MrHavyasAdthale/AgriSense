@@ -1,0 +1,262 @@
+"""Phase 3: embed every Phase 2 chunk with a free local model and load it into ChromaDB.
+
+    python -m pipeline.embed                       # embed + upsert everything (local data/chroma)
+    python -m pipeline.embed --rebuild             # drop the collections first, then rebuild from scratch
+    python -m pipeline.embed --host localhost --port 8000   # the docker compose Chroma server instead
+    python -m pipeline.embed --export-core         # deploy copy of the core chunks -> data/chroma_core (+ .zip)
+    python -m pipeline.embed --only qa_crop_disease cibrc_pdf
+
+English (and other Latin-script) chunks use all-MiniLM-L6-v2 -> collection `agri_knowledge`.
+Indian-language chunks use paraphrase-multilingual-MiniLM-L12-v2 -> collection `agri_knowledge_indic`
+(the two models have different vector spaces, so they cannot share one collection).
+Vectors are cached in data/processed/embeddings/ so re-runs, rebuilds and the export skip re-embedding.
+ChromaDB holds knowledge only: no sensor readings or prices (N11).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+import time
+from collections.abc import Callable
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .common import DATA_DIR
+
+EN_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+INDIC_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+COLLECTIONS = {"en": ("agri_knowledge", EN_MODEL), "indic": ("agri_knowledge_indic", INDIC_MODEL)}
+LATIN_LANGS = {"en", "sw"}
+BATCH = 500           # spec: embed and upsert in batches of 500
+ENCODE_BATCH = 64
+META_FIELDS = ["parent_id", "chunk_no", "n_chunks", "crop", "disease", "topic", "language", "region", "source",
+               "license", "may_contain_dose", "official", "page", "core"]
+
+Embedder = Callable[[list[str]], np.ndarray]
+_MODELS: dict[str, Embedder] = {}
+
+
+def get_embedder(model_name: str) -> Embedder:
+    """Loads a sentence-transformers model once (CPU is fine) and returns texts -> unit vectors."""
+    if model_name not in _MODELS:
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(model_name, device="cpu")
+
+        def encode(texts: list[str]) -> np.ndarray:
+            return model.encode(texts, batch_size=ENCODE_BATCH, normalize_embeddings=True,
+                                show_progress_bar=len(texts) > 5000, convert_to_numpy=True).astype(np.float32)
+
+        _MODELS[model_name] = encode
+    return _MODELS[model_name]
+
+
+def lang_group(language) -> str:
+    return "en" if not isinstance(language, str) or language in LATIN_LANGS else "indic"
+
+
+def chroma_client(path: Path | None, host: str | None, port: int):
+    import chromadb
+
+    if host:
+        return chromadb.HttpClient(host=host, port=port)
+    path.mkdir(parents=True, exist_ok=True)
+    return chromadb.PersistentClient(path=str(path))
+
+
+def get_collection(client, group: str, rebuilt: set[str], rebuild: bool):
+    name, model = COLLECTIONS[group]
+    if rebuild and name not in rebuilt:
+        try:
+            client.delete_collection(name)
+        except Exception:  # not there yet
+            pass
+        rebuilt.add(name)
+    return client.get_or_create_collection(
+        name=name,
+        configuration={"hnsw": {"space": "cosine"}},
+        metadata={"embedding_model": model, "embedded_on": date.today().isoformat(),
+                  "dimensions": 384, "phase": "P3", "content": "knowledge chunks only (N11)"},
+        embedding_function=None,
+    )
+
+
+def metadata(rec: dict, source_file: str) -> dict:
+    """Chroma metadata accepts str/int/float/bool only, so missing values are left out."""
+    out = {"source_file": source_file}
+    for key in META_FIELDS:
+        value = rec.get(key)
+        if value is None or (isinstance(value, float) and np.isnan(value)):
+            continue
+        if isinstance(value, (np.integer,)):
+            value = int(value)
+        elif isinstance(value, (np.floating,)):
+            value = float(value)
+        elif isinstance(value, (np.bool_,)):
+            value = bool(value)
+        out[key] = value
+    return out
+
+
+# --- vector cache ------------------------------------------------------------------------------
+
+
+def cache_paths(cache_dir: Path, source: str, group: str) -> tuple[Path, Path]:
+    return cache_dir / f"{source}__{group}.npy", cache_dir / f"{source}__{group}.ids.parquet"
+
+
+def cached_vectors(cache_dir: Path, source: str, group: str, ids: list[str], model: str) -> np.ndarray | None:
+    vec_path, id_path = cache_paths(cache_dir, source, group)
+    if not (vec_path.exists() and id_path.exists()):
+        return None
+    meta = pd.read_parquet(id_path)
+    if meta["chunk_id"].tolist() != ids or meta["model"].iloc[0] != model:
+        return None
+    return np.load(vec_path)
+
+
+def save_vectors(cache_dir: Path, source: str, group: str, ids: list[str], model: str, vectors: np.ndarray) -> None:
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    vec_path, id_path = cache_paths(cache_dir, source, group)
+    np.save(vec_path, vectors)
+    pd.DataFrame({"chunk_id": ids, "model": model}).to_parquet(id_path, index=False)
+
+
+# --- main work -----------------------------------------------------------------------------------
+
+
+def chunk_files(chunks_dir: Path, only: list[str] | None) -> list[Path]:
+    files = [p for p in sorted(chunks_dir.glob("*.parquet")) if p.name != "chunks_core.parquet"]
+    return [p for p in files if not only or p.stem in only]
+
+
+def embed_source(path: Path, cache_dir: Path, client, rebuilt: set[str], rebuild: bool,
+                 max_rows: int | None) -> dict:
+    df = pd.read_parquet(path)
+    if max_rows:
+        df = df.head(max_rows)
+    df["group"] = df["language"].map(lang_group)
+    stats = {"source": path.stem, "chunks": len(df)}
+    for group, part in df.groupby("group"):
+        name, model = COLLECTIONS[group]
+        ids = part["chunk_id"].tolist()
+        started = time.time()
+        vectors = cached_vectors(cache_dir, path.stem, group, ids, model)
+        cached = vectors is not None
+        if not cached:
+            vectors = get_embedder(model)(part["text"].tolist())
+            save_vectors(cache_dir, path.stem, group, ids, model, vectors)
+        embed_s = time.time() - started
+        if client is not None:
+            coll = get_collection(client, group, rebuilt, rebuild)
+            records = part.to_dict("records")
+            for i in range(0, len(part), BATCH):
+                batch = records[i:i + BATCH]
+                coll.upsert(ids=ids[i:i + BATCH], embeddings=vectors[i:i + BATCH].tolist(),
+                            documents=[r["text"] for r in batch],
+                            metadatas=[metadata(r, path.name) for r in batch])
+        stats[group] = {"collection": name, "chunks": len(part), "cached": cached,
+                        "embed_seconds": round(embed_s, 1),
+                        "chunks_per_second": round(len(part) / embed_s, 1) if embed_s and not cached else None}
+    return stats
+
+
+def export_core(chunks_dir: Path, cache_dir: Path, out: Path) -> dict:
+    """A small Chroma copy with only core chunks (Phase 9 deploy), built from cached vectors, no re-embedding."""
+    if out.exists():
+        shutil.rmtree(out)
+    client = chroma_client(out, None, 0)
+    rebuilt: set[str] = set()
+    counts = {"agri_knowledge": 0, "agri_knowledge_indic": 0}
+    for path in chunk_files(chunks_dir, None):
+        df = pd.read_parquet(path)
+        df["group"] = df["language"].map(lang_group)
+        for group, part in df.groupby("group"):
+            name, model = COLLECTIONS[group]
+            vectors = cached_vectors(cache_dir, path.stem, group, part["chunk_id"].tolist(), model)
+            if vectors is None:
+                raise SystemExit(f"{path.stem}/{group}: no cached vectors, run python -m pipeline.embed first")
+            mask = part["core"].to_numpy(dtype=bool)
+            core, core_vecs = part[mask], vectors[mask]
+            if core.empty:
+                continue
+            coll = get_collection(client, group, rebuilt, False)
+            records = core.to_dict("records")
+            ids = core["chunk_id"].tolist()
+            for i in range(0, len(core), BATCH):
+                batch = records[i:i + BATCH]
+                coll.upsert(ids=ids[i:i + BATCH], embeddings=core_vecs[i:i + BATCH].tolist(),
+                            documents=[r["text"] for r in batch], metadatas=[metadata(r, path.name) for r in batch])
+            counts[name] += len(core)
+    archive = shutil.make_archive(str(out), "zip", root_dir=out)
+    size_mb = sum(p.stat().st_size for p in out.rglob("*") if p.is_file()) / 1e6
+    return {"counts": counts, "folder": str(out), "zip": archive, "size_mb": round(size_mb, 1)}
+
+
+def verify_counts(client, chunks_dir: Path, only: list[str] | None) -> dict:
+    expected = {"agri_knowledge": 0, "agri_knowledge_indic": 0}
+    for path in chunk_files(chunks_dir, only):
+        langs = pd.read_parquet(path, columns=["language"])["language"].map(lang_group)
+        for group, n in langs.value_counts().items():
+            expected[COLLECTIONS[group][0]] += int(n)
+    actual = {}
+    for name in expected:
+        try:
+            actual[name] = client.get_collection(name).count()
+        except Exception:
+            actual[name] = 0
+    return {"expected": expected, "actual": actual, "match": expected == actual}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    ap.add_argument("--chroma-path", type=Path, help="local Chroma folder (default data/chroma)")
+    ap.add_argument("--host")
+    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--only", nargs="*")
+    ap.add_argument("--rebuild", action="store_true", help="delete the collections and rebuild from scratch")
+    ap.add_argument("--export-core", action="store_true", help="write data/chroma_core (+ .zip) for hosting")
+    ap.add_argument("--max-rows", type=int)
+    args = ap.parse_args(argv)
+
+    chunks_dir = args.data_dir / "processed" / "chunks"
+    cache_dir = args.data_dir / "processed" / "embeddings"
+    if args.export_core:
+        result = export_core(chunks_dir, cache_dir, args.data_dir / "chroma_core")
+        print(json.dumps(result, indent=1))
+        return 0
+
+    files = chunk_files(chunks_dir, args.only)
+    if not files:
+        print(f"No chunk files in {chunks_dir}: run python -m pipeline.chunk first")
+        return 1
+    client = chroma_client(args.chroma_path or args.data_dir / "chroma", args.host, args.port)
+    rebuilt: set[str] = set()
+    started = time.time()
+    report = []
+    for path in files:
+        t = time.time()
+        stats = embed_source(path, cache_dir, client, rebuilt, args.rebuild, args.max_rows)
+        report.append(stats)
+        print(f"{path.stem:18} chunks={stats['chunks']:>8,}  {time.time() - t:7.1f}s", flush=True)
+    total = time.time() - started
+    check = verify_counts(client, chunks_dir, None) if not args.max_rows else None
+    summary = {"seconds": round(total, 1), "sources": report, "count_check": check, "device": "cpu"}
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    (cache_dir / "_embed_report.json").write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
+    print(f"\nDone in {total / 60:.1f} min on CPU.")
+    if check:
+        print(f"Collection counts {check['actual']} vs chunks {check['expected']}: "
+              f"{'MATCH' if check['match'] else 'MISMATCH'}")
+        return 0 if check["match"] or args.only else 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

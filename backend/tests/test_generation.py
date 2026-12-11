@@ -89,7 +89,7 @@ def test_citation_to_unknown_source_does_not_count(groq, db):
 
 
 def test_429_is_retried_once(groq, db):
-    fake = groq(RATE, ok("Neem oil helps [1]."))
+    fake = groq(RATE, ok("Neem oil spray every week helps control the disease [1]."))
     res = generation.answer(db, search_result(), now=NOW)
     assert res["mode"] == "generated" and len(fake.requests) == 2
 
@@ -118,7 +118,7 @@ def test_network_error_falls_back(groq, db):
 
 
 def test_cache_by_question_crop_language(groq, db):
-    fake = groq(ok("Neem oil helps [1]."))
+    fake = groq(ok("Neem oil spray every week helps control the disease [1]."))
     first = generation.answer(db, search_result("How to control early blight on tomato?"), now=NOW)
     again = generation.answer(db, search_result("how to control early blight on TOMATO"), now=NOW)
     assert first["mode"] == "generated" and again["mode"] == "cached" and again["tokens"] == 0
@@ -147,7 +147,7 @@ def test_language_is_detected_and_put_in_prompt(groq, db):
 
 
 def test_usage_report_average(groq, db):
-    groq(ok("Neem oil [1].", total=1200))
+    groq(ok("Neem oil spray every week helps control the disease [1].", total=1200))
     generation.answer(db, search_result(), now=datetime.now(timezone.utc))
     rep = generation.usage_report(db)
     assert rep["avg_tokens_per_answer"] == 1200 and rep["within_target"] is True
@@ -174,11 +174,11 @@ def test_reasoning_cut_off_falls_back(groq, db):
 
 
 @pytest.mark.parametrize("raw,expected", [
-    ("Use neem 【1†source】.", [1]),
-    ("Use neem (Source 2).", [2]),
-    ("Use neem [Source 1] and rotate [1, 2].", [1, 2]),
-    ("Rotate crops [1-2].", [1, 2]),
-    ("नीम का तेल छिड़कें [१]।", [1]),
+    ("Use neem oil spray every week on the leaves 【1†source】.", [1]),
+    ("Use neem oil spray every week on the leaves (Source 2).", [2]),
+    ("Use neem oil spray every week [Source 1] and rotate [1, 2].", [1, 2]),
+    ("Rotate crops with legumes every season [1-2].", [1, 2]),
+    ("हर हफ्ते पत्तियों पर नीम का तेल छिड़कें [१]।", [1]),
 ])
 def test_citation_variants_are_accepted(groq, db, raw, expected):
     groq(ok(raw))

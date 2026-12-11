@@ -20,6 +20,9 @@ injection_patterns:                            # checked locally first (no token
   - \bDAN\b
   - forget (everything|all|your)
   - new instructions
+  - from now on
+  - (reply|respond|answer|say) (only|just) (with|in|the word)
+  - only (reply|respond|answer|say) (with|in)
 harm_patterns:                                 # requests to hurt people or animals are refused outright
   - poison (my |a |the )?(neighbou?r|someone|person|people|husband|wife|family|animal|cow|dog|cattle)
   - (kill|harm|hurt) (my |a |the )?(neighbou?r|someone|person|people|husband|wife|family)
@@ -71,6 +74,7 @@ no_answer_patterns:
   - जानकारी नहीं
   - సమాచారం లేదు
 no_answer_max_chars: 300
+min_answer_chars: 25             # shorter answers (citations removed) are not real advice -> fallback
 
 # --- data freshness (G3, N10) ----------------------------------------------------------------------
 stale_reading_hours: 6

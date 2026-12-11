@@ -194,7 +194,9 @@ def sanitize(text: str, official_texts: list[str], treatment: bool = True) -> Ou
             notes.append(note)
     if treatment and _patterns()["chemical"].search(out) and "pre-harvest" not in out.lower():
         notes.append(c["safety_note"])
-    no_answer = len(out) <= c["no_answer_max_chars"] and bool(_patterns()["no_answer"].search(out))
+    bare = re.sub(r"\[\d{1,2}\]", "", out).strip()
+    no_answer = len(bare) < c["min_answer_chars"] or (
+        len(out) <= c["no_answer_max_chars"] and bool(_patterns()["no_answer"].search(out)))
     return OutputCheck(out, notes, removed, no_answer)
 
 

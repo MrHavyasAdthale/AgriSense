@@ -45,8 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     questions = yaml.safe_load(args.questions.read_text(encoding="utf-8"))
 
     t0 = time.perf_counter()
-    knowledge.search("warm up: tomato leaf spots")           # loads the English model and opens Chroma
-    knowledge.search("धान की खेती")                           # loads the Indic model
+    knowledge.warm_up()  # same as the API's KNOWLEDGE_WARMUP: loads both models, pages the index in
     load_s = time.perf_counter() - t0
 
     rows, latencies, missing_url = [], [], 0

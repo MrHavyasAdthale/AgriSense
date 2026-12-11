@@ -28,6 +28,17 @@ _client = None
 _lock = threading.Lock()
 
 
+def warm_up() -> None:
+    """Loads the models and pages the index in, so the first real question is fast."""
+    try:
+        search("tomato leaf spots", crop="Tomato")
+        search("धान की खेती")
+    except Exception as exc:  # knowledge base missing: the API still runs
+        import logging
+
+        logging.getLogger(__name__).warning("Knowledge warm-up skipped: %s", exc)
+
+
 def set_embedder(model: str, fn: Embedder | None) -> None:
     """Tests inject a fake embedder; None removes it."""
     if fn is None:
@@ -135,7 +146,7 @@ def search(question: str, crop: str | None = None, disease: str | None = None, t
     group = language_group(question)
     coll_cfg = cfg["collections"][group]
     crop_key = crop_id(crop) if crop else None
-    if group == "en" and not is_farming_question(question):
+    if group == "en" and not crop_key and not is_farming_question(question):
         return _not_found(question, coll_cfg["name"], crop_key,
                           "This does not look like a farming question. Please ask about crops, soil, water, "
                           "pests, diseases, weather or markets.", started)
@@ -169,6 +180,8 @@ def search(question: str, crop: str | None = None, disease: str | None = None, t
         if crop_key and meta.get("crop") == crop_key:
             rank_score += boosts["crop_match"]
             reasons.append("crop match")
+        elif crop_key and meta.get("crop") not in (None, "general"):
+            rank_score += boosts["crop_mismatch"]
         if treatment and meta.get("official"):
             rank_score += boosts["official"]
             reasons.append("official source")

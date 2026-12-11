@@ -7,7 +7,8 @@ collections:
   en: {name: agri_knowledge, model: sentence-transformers/all-MiniLM-L6-v2}
   indic: {name: agri_knowledge_indic, model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
 boosts:                          # added to the similarity score for ranking only
-  crop_match: 0.05               # chunk crop equals the plot / requested crop
+  crop_match: 0.15               # chunk crop equals the plot / requested crop
+  crop_mismatch: -0.10           # chunk is tagged with a different crop (e.g. potato advice for a tomato plot)
   official: 0.06                 # government sources, for treatment questions (G5)
   organic: 0.04                  # organic or non-chemical options, for treatment questions (G5)
 treatment_words: [control, treat, treatment, spray, manage, management, cure, remedy, kill, pesticide,
@@ -18,13 +19,13 @@ organic_words: [organic, neem, azadirachtin, trichoderma, beauveria, metarhizium
                 remove infected, destroy infected, uproot, mulch]   # G5: organic or non-chemical options
 # English questions must mention at least one farming word (prefix match), otherwise "not found".
 # A score cut-off alone can't do this: "how to bake a chocolate cake" scores 0.72 against recipe-like chunks.
-# Indic-script questions skip this check. Add words freely.
+# Indic-script questions and searches with a crop (from the plot) skip this check. Add words freely.
 domain_words: [farm, field, crop, soil, seed, sow, plant, leaf, leaves, root, stem, fruit, flower, grain, vegetable,
                pest, insect, disease, fung, blight, rot, wilt, mildew, rust, spot, virus, bacteri, weed, fertili,
                manure, compost, vermi, urea, npk, dap, nitrogen, phosph, potash, potassium, zinc, micronutrient,
                irrigat, water, rain, drip, sprinkler, moisture, drought, flood, monsoon, kharif, rabi, zaid, season,
                harvest, yield, spray, pesticide, fungicide, insecticide, herbicide, neem, organic, bio, trichoderma,
-               beauveria, aphid, worm, borer, bollworm, whitefly, mite, thrips, hopper, locust, caterpillar, larva,
+               beauveria, aphid, worm, armyworm, cutworm, earworm, hornworm, grub, beetle, weevil, borer, bollworm, whitefly, mite, thrips, hopper, locust, caterpillar, larva,
                scab, blast, nematode, smut, mosaic, canker, lime, liming, acidic, alkaline, saline, ph, ec, ET0,
                evapotranspiration, mulch, nursery, transplant, graft, prun, greenhouse, polyhouse, tillage, plough,
                plow, tractor, rotation, intercrop, cattle, cow, buffalo, goat, sheep, poultry, dairy, livestock,

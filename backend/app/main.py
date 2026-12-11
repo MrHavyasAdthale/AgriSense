@@ -20,6 +20,12 @@ async def lifespan(app: FastAPI):
 
         app.state.mqtt = MqttListener()
         app.state.mqtt.start()
+    if get_settings().knowledge_warmup:
+        import threading
+
+        from app.services.knowledge import warm_up
+
+        threading.Thread(target=warm_up, daemon=True).start()
     yield
     if app.state.mqtt is not None:
         app.state.mqtt.stop()

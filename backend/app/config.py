@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     chroma_port: int = 8000
     # Folder of a local ChromaDB (e.g. ../data/chroma). When set it is used instead of the Chroma server.
     chroma_path: Path | None = None
+    # Load the embedding models and the index at startup (in the background) so the first search is fast.
+    knowledge_warmup: bool = False
 
     config_dir: Path = BACKEND_DIR / "config"
     upload_dir: Path = BACKEND_DIR / "uploads"

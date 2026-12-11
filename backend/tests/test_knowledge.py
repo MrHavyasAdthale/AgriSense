@@ -141,3 +141,13 @@ def test_search_endpoint_uses_plot_crop(client, seeded, kb):
     body = r.json()
     assert body["crop"] == "tomato" and body["results"][0]["crop"] == "tomato"
     assert client.post("/api/knowledge/search", json={"question": "x", "plot_id": "PLOT-001"}).status_code == 422
+
+
+def test_crop_search_skips_domain_check_and_demotes_other_crops(kb):
+    res = knowledge.search("early blight brown rings control", crop="Tomato", k=10)
+    assert res["found"]
+    order = [r["chunk_id"] for r in res["results"]]
+    potato = next(r for r in res["results"] if r["chunk_id"] == "c5")
+    assert order.index("c1") < order.index("c5")  # potato advice ranks below tomato advice on a tomato plot
+    assert potato["rank_score"] < potato["score"]
+    assert knowledge.is_farming_question("fall armyworm control")

@@ -15,7 +15,7 @@ def write(path, df):
     elif path.suffix == ".jsonl":
         df.to_json(path, orient="records", lines=True)
     else:
-        df.to_parquet(path, index=False)
+        df.to_parquet(path, index=None)  # keeps a named index, like the real it4lia files
 
 
 @pytest.fixture
@@ -60,7 +60,22 @@ def data(tmp_path):
     write(d / "it4lia__soil_moisture_dataset/field_sensor_data_consortium1.parquet",
           pd.DataFrame({"result_time": ["2024-06-01T10:00:00Z", "2024-06-01T11:00:00Z", "2024-06-01T12:00:00Z"],
                         "datastream_name": ["s"] * 3, "result": [25.0, 27.0, 140.0], "datastream_id": [1] * 3,
-                        "sensor_type": ["soil_moisture"] * 3, "ground_offset": [-0.3] * 3}))
+                        "sensor_type": ["soil_moisture"] * 3, "ground_offset": [-0.3] * 3})
+          .set_index("result_time"))  # the real files keep the time as the parquet index
+    stats = d / "AbhinavManoj__Learning/crop_dataset_structure/data/stats/x/totals.json"
+    stats.parent.mkdir(parents=True)
+    stats.write_text('{"total": 5, "by_crop": {"rice": 2}}')
+    write(d / "vinod-anbalagan__indian-agri-advice-multilingual/train.parquet",
+          pd.DataFrame({"question": ["धान की पत्तियाँ पीली क्यों हैं?", "Why are rice leaves pale?"],
+                        "answer": ["नाइट्रोजन की कमी हो सकती है।", "Possibly nitrogen deficiency."],
+                        "crop_primary": ["rice", "rice"], "category": ["fertilizer"] * 2,
+                        "region": ["upper_gangetic_plains"] * 2}))
+    ip = d / "Project-AgML__CT_PestNet_crop_pest_classification"
+    write(ip / "data/train-00000-of-00007.parquet",
+          pd.DataFrame({"image": [{"bytes": b"\x00", "path": "a.jpg"}], "label": [0]}))
+    (ip / "README.md").write_text("---\ndataset_info:\n  features:\n  - name: image\n    dtype: image\n"
+                                  "  - name: label\n    dtype:\n      class_label:\n        names:\n"
+                                  "          '0': rice leaf roller\n          '1': rice leaf caterpillar\n---\n# IP102\n")
     write(d / "judicialmind__MandiBench/series/all.parquet",
           pd.DataFrame({"series_id": ["a", "a"], "ts": ["2025-01-01", "2025-01-02"], "target": [2100.0, -1.0],
                         "state": ["Telangana"] * 2, "district": ["Warangal"] * 2, "market": ["Warangal"] * 2,
@@ -118,6 +133,9 @@ def test_ec_dat_clean_all_fixtures(data, tmp_path):
 
     assert any(n.startswith("non-commercial") for n in report["qa_kcc"]["notes"])
     assert any(n.startswith("license not stated") for n in report["soil_samples"]["notes"])
+    assert sorted(pd.read_parquet(out / "qa_multilingual.parquet")["language"]) == ["en", "hi"]
+    pests = pd.read_parquet(out / "images_ip102_pests.parquet").iloc[0]
+    assert pests["label"] == "rice leaf roller" and pests["crop"] is None
     prof = pd.read_parquet(out / "soil_moisture_profile.parquet")
     assert prof["count"].sum() == 2 and prof["depth_cm"].iloc[0] == 30  # 140 % dropped, only stats saved
     assert report["prices_mandibench"]["rows_out"] == 1

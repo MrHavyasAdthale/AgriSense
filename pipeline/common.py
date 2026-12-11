@@ -162,6 +162,30 @@ def to_utc(series: pd.Series, dayfirst: bool = False) -> pd.Series:
     return pd.to_datetime(series, errors="coerce", utc=True, dayfirst=dayfirst)
 
 
+SCRIPTS = [  # Unicode block -> language (Bengali script is shared by Bengali and Assamese)
+    ("\u0900", "\u097f", "hi"), ("\u0980", "\u09ff", "bn"), ("\u0a00", "\u0a7f", "pa"),
+    ("\u0a80", "\u0aff", "gu"), ("\u0b00", "\u0b7f", "or"), ("\u0b80", "\u0bff", "ta"),
+    ("\u0c00", "\u0c7f", "te"), ("\u0c80", "\u0cff", "kn"), ("\u0d00", "\u0d7f", "ml"),
+    ("\u0600", "\u06ff", "ur"),
+]
+
+
+def detect_language(text) -> str | None:
+    """Script-based guess, good enough to tell English from Indian languages."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    counts: dict[str, int] = {}
+    for ch in text:
+        for lo, hi, lang in SCRIPTS:
+            if lo <= ch <= hi:
+                counts[lang] = counts.get(lang, 0) + 1
+                break
+    letters = sum(ch.isalpha() for ch in text) or 1
+    if counts and max(counts.values()) / letters > 0.3:
+        return max(counts, key=counts.get)
+    return "en"
+
+
 def may_contain_dose(text) -> bool:
     return bool(isinstance(text, str) and DOSE_PATTERN.search(text))
 
@@ -192,10 +216,17 @@ def table_files(folder: Path, pattern: str = "*") -> list[Path]:
     )
 
 
+def _index_to_column(df: pd.DataFrame) -> pd.DataFrame:
+    """Some parquet files keep a real column (e.g. it4lia result_time) as the index."""
+    if any(name is not None for name in df.index.names):
+        return df.reset_index()
+    return df
+
+
 def read_table(path: Path, columns: list[str] | None = None) -> pd.DataFrame:
     suffix = path.suffix.lower()
     if suffix == ".parquet":
-        return pd.read_parquet(path, columns=columns)
+        return _index_to_column(pd.read_parquet(path, columns=columns))
     if suffix == ".csv":
         return pd.read_csv(path, usecols=columns, low_memory=False)
     if suffix == ".jsonl":
@@ -210,7 +241,10 @@ def read_tables(folder: Path, pattern: str = "*", max_rows: int | None = None) -
     frames = []
     total = 0
     for path in table_files(folder, pattern):
-        df = read_table(path)
+        try:
+            df = read_table(path)
+        except ValueError:  # e.g. a stats/summary .json that is not a table
+            continue
         df["_file"] = str(path.relative_to(folder))
         frames.append(df)
         total += len(df)
@@ -227,7 +261,7 @@ def iter_batches(path: Path, batch_rows: int = 500_000, columns: list[str] | Non
     suffix = path.suffix.lower()
     if suffix == ".parquet":
         for batch in pq.ParquetFile(path).iter_batches(batch_size=batch_rows, columns=columns):
-            yield batch.to_pandas()
+            yield _index_to_column(batch.to_pandas())
     elif suffix == ".csv":
         yield from pd.read_csv(path, chunksize=batch_rows, low_memory=False)
     elif suffix == ".jsonl":

@@ -14,6 +14,7 @@ import pandas as pd
 from .common import (
     CleanResult,
     ParquetSink,
+    detect_language,
     add_provenance,
     apply_ranges,
     drop_empty_and_duplicates,
@@ -77,8 +78,8 @@ def _load(folder: Path, opts: Options, pattern: str = "*") -> pd.DataFrame | Non
 def clean_crop_recommendation(folders, out, r, opts):
     frames = []
     for folder in folders:
-        df = _load(folder, opts)
-        if df is None:
+        df = _load(folder, opts, "*.csv")
+        if df is None or not pick(df, "label", "crop"):
             continue
         r.rows_in += len(df)
         crop = col(df, "label", "crop")
@@ -243,7 +244,7 @@ def _qa_frame(df, r, *, question, answer, crop=(), disease=(), topic=(), languag
         "crop": col(df, *crop).map(normalize_crop) if crop and pick(df, *crop) else None,
         "disease": col(df, *disease) if disease and pick(df, *disease) else None,
         "topic": col(df, *topic) if topic and pick(df, *topic) else None,
-        "language": col(df, *language) if language and pick(df, *language) else default_language,
+        "language": col(df, *language) if language and pick(df, *language) else None,
         "region": col(df, *region) if region and pick(df, *region) else default_region,
     })
     clean["question"] = clean["question"].astype("string").str.strip()
@@ -252,6 +253,8 @@ def _qa_frame(df, r, *, question, answer, crop=(), disease=(), topic=(), languag
     clean = clean[clean["question"].str.len().fillna(0).ge(3) & clean["answer"].str.len().fillna(0).ge(2)]
     r.drop("empty question or answer", before - len(clean))
     clean = clean.copy()
+    guess = clean["question"].map(detect_language)
+    clean["language"] = clean["language"].fillna(guess).fillna(default_language)
     clean["source"] = r.source
     clean["license"] = r.license
     clean["may_contain_dose"] = clean["answer"].map(may_contain_dose)
@@ -322,7 +325,31 @@ def clean_qa_kcc(folders, out, r, opts):
 # --- Images: metadata index only (the pictures stay in data/<dataset>/) -----------------
 
 
-def _image_index(name, label_cols, crop_cols=("crop", "host"), disease_cols=("disease",)):
+def class_names(folder: Path) -> dict[str, str]:
+    """ClassLabel names from the dataset card (dataset_info: features: class_label: names: {0: x})."""
+    import yaml
+
+    card = folder / "README.md"
+    if not card.exists():
+        return {}
+    text = card.read_text(encoding="utf-8", errors="ignore")
+    if not text.startswith("---"):
+        return {}
+    try:
+        meta = yaml.safe_load(text.split("---", 2)[1]) or {}
+    except yaml.YAMLError:
+        return {}
+    infos = meta.get("dataset_info") or []
+    for info in infos if isinstance(infos, list) else [infos]:
+        for feat in info.get("features", []) or []:
+            names = (feat.get("dtype") or {}).get("class_label", {}).get("names") if isinstance(feat.get("dtype"), dict) else None
+            if names:
+                items = names.items() if isinstance(names, dict) else enumerate(names)
+                return {str(k): str(v) for k, v in items}
+    return {}
+
+
+def _image_index(name, label_cols, crop_cols=("crop", "host"), disease_cols=("disease",), labels_are_crops=True):
     def run(folders, out, r, opts):
         frames = []
         for path in table_files(folders[0], "*.parquet"):
@@ -341,8 +368,15 @@ def _image_index(name, label_cols, crop_cols=("crop", "host"), disease_cols=("di
                                     "label": [p.parent.name for p in imgs]})]
         df = strip_text(pd.concat(frames, ignore_index=True))
         r.rows_in = len(df)
-        label = col(df, *label_cols, "label")
-        crop = col(df, *crop_cols) if pick(df, *crop_cols) else label
+        label = col(df, *label_cols, "label").astype("string")
+        names = class_names(folders[0])
+        if names:
+            label = label.map(lambda v: names.get(str(v), v) if v is not None else v)
+            r.notes.append("class ids mapped to names from the dataset card")
+        if pick(df, *crop_cols):
+            crop = col(df, *crop_cols)
+        else:
+            crop = label if labels_are_crops else pd.Series([None] * len(df), index=df.index)
         clean = pd.DataFrame({
             "file": df["file"],
             "row_in_file": df.groupby("file").cumcount(),
@@ -484,7 +518,8 @@ SPECS: list[Spec] = [
                     disease=["disease"], topic=["category"])),
     Spec("qa_multilingual", ["vinod-anbalagan/indian-agri-advice-multilingual"], "CC BY 4.0",
          _qa_simple("qa_multilingual", question=["question"], answer=["answer"], crop=["crop_primary"],
-                    topic=["category"], region=["region"], default_region="IN")),
+                    topic=["category"], language=["language", "lang", "language_code"], region=["region"],
+                    default_region="IN")),
     Spec("qa_agriground", ["Jainamshahhh/agriground"], "CC BY-NC-SA 4.0",
          _qa_simple("qa_agriground", question=["prompt"], answer=["completion"], topic=["category"]), "nc"),
     Spec("qa_afriadapt", ["vancouverevs/adaption-afriadapt-agri-qa"], "Not stated",
@@ -498,7 +533,7 @@ SPECS: list[Spec] = [
     Spec("images_plantdoc", ["geraldmc/plantdoc-full"], "CC BY 4.0",
          _image_index("images_plantdoc", ["class_label"])),
     Spec("images_ip102_pests", ["Project-AgML/CT_PestNet_crop_pest_classification"], "CC BY 4.0",
-         _image_index("images_ip102_pests", ["label"], crop_cols=("crop",))),
+         _image_index("images_ip102_pests", ["label"], crop_cols=("crop",), labels_are_crops=False)),
     Spec("images_pest_disease", ["Project-AgML/crop_pest_disease_classification"], "CC BY 4.0",
          _image_index("images_pest_disease", ["label"])),
     Spec("images_crop_and_weed", ["Voxel51/CropAndWeed"], "Custom non-commercial",

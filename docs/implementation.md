@@ -213,6 +213,17 @@ the right knowledge, fast.
 - Re-rank by metadata: official sources and organic options first for treatment questions (G5).
 - Rules engine endpoints for F5 irrigation (FAO-56 ET0 × Kc minus forecast rain) and F7 alerts, with all thresholds in config files (M13).
 
+**How it is built** (backend, Phase 4)
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| Plot context | `app/services/plot_context.py`, `GET /api/plots/{id}/context` | Latest valid reading, 24 h / 7 d min-avg-max (flagged readings excluded), cached weather, current season, FAO-56 growth stage and Kc, seasons, latest lab test, devices. Centroid and area from PostGIS. |
+| Knowledge search | `app/services/knowledge.py`, `POST /api/knowledge/search` | Same models as Phase 3 (English or Indic collection by script). Filter `crop in [plot crop, general]` (+ disease / topic), topped up with unfiltered matches. `min_score` gives "not found". Treatment questions boost official and organic / non-chemical chunks (G5). Every result has `source` and `url` (`config/knowledge_sources.yaml`, Hugging Face ids link to the dataset page). Sources with no stated license are excluded. |
+| F5 irrigation | `app/services/irrigation.py`, `GET /api/plots/{id}/irrigation` | Day-by-day soil water balance over the forecast: ET0 (forecast, else Hargreaves from temperatures, else config default) x Kc, plus effective rain. Refill point = field capacity - p x (FC - WP). Output: Irrigate today / in X days / Skip, net and gross mm, litres, "Why?" list (G9). |
+| F7 alerts | `app/services/alerts.py`, `POST /api/plots/{id}/alerts/check`, `GET /api/plots/{id}/alerts` | Low moisture, heat stress, heavy rain (IMD thresholds), humidity > 85% for 48 h with mild temperature, sensor offline. G8: same type per plot once per 12 h unless severity rises. |
+| Config (M13) | `backend/config/crops.yaml`, `irrigation.yaml`, `alerts.yaml`, `retrieval.yaml`, `knowledge_sources.yaml` | All thresholds and crop values. |
+| Exit check | `backend/scripts/eval_search.py` | `python -m scripts.eval_search --chroma-path ../data/chroma`: hit rate, latency, URLs, off-topic "not found". Needs `pip install -r requirements-ml.txt`. |
+
 **Exit criteria**
 
 - The 20 test questions reach at least 80% hit rate in the top 5.

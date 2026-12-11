@@ -139,5 +139,5 @@ def test_icar_title_after_bullets():
     foreword = "FOREWORD\nBiopesticides have a huge role to play.\n"
     blocks = chunk.parse_icar([(2, foreword), (3, toc), (20, p1), (21, p2), (22, p3)])
     assert [b["title"] for b in blocks] == ["Introduction", "6. Shatpada Armour", "7. Next Product"]
-    assert blocks[2]["page"] == 21 and "30% more yield" in blocks[1]["text"]
+    assert blocks[2]["page"] == 21 and "30% more yield" in blocks[2]["text"]
     assert "kurstaki ICAR-NBAIR BT25" in blocks[1]["text"] and "Beauveria" in blocks[2]["text"]

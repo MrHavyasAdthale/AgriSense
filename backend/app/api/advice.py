@@ -6,8 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Alert, Plot
+from app.models import Alert, Plot, Recommendation
 from app.services import alerts as alert_rules
+from app.services import guardrails
 from app.services.irrigation import IrrigationInputs, advise
 from app.services.plot_context import build_context
 
@@ -38,8 +39,18 @@ def irrigation_advice(plot_id: str, db: Session = Depends(get_db)) -> dict:
         forecast=ctx.forecast.days, today=now.date(), lat=ctx.lat,
         reading_time=r.timestamp.isoformat() if r else None,
     ))
-    return {"plot_id": plot_id, "simulated": bool(r and r.mode == "simulated"),
-            "weather_source": ctx.forecast.source, **advice}
+    warnings = guardrails.stale_warnings(r.timestamp if r else None, ctx.lab_test.date if ctx.lab_test else None, now)
+    out = {"plot_id": plot_id, "simulated": bool(r and r.mode == "simulated"),
+           "weather_source": ctx.forecast.source, **advice, "warnings": warnings,
+           "disclaimer": guardrails.disclaimer()}
+    # G9: every recommendation is stored with the inputs used, for the "Why?" section
+    rec = Recommendation(plot_id=plot_id, type="irrigation", created_at=now,
+                         output={k: advice[k] for k in ("action", "label", "days_until", "amount_mm", "gross_mm", "litres")},
+                         inputs_used=advice["inputs_used"], explanation="\n".join(advice["why"] + warnings))
+    db.add(rec)
+    db.commit()
+    out["recommendation_id"] = rec.id
+    return out
 
 
 @router.post("/{plot_id}/alerts/check")

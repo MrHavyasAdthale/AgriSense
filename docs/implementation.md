@@ -276,6 +276,21 @@ chunks, with sources, using the Groq free tier.
 - G9: every recommendation stores `inputs_used` for the "Why?" section.
 - G10, G11 for the rover and soil map.
 
+**How it is built** (backend, Phase 6)
+
+| Guardrail | Where | Test (`backend/tests/`) |
+| --- | --- | --- |
+| Input: harm, injection, Prompt Guard | `guardrails.check_input` (local patterns first, then Groq `llama-prompt-guard-2-86m`); `/api/ask` returns `mode: blocked` | `test_guardrails.py::test_injection_*`, `test_harm_*`, `test_prompt_guard_score_blocks` |
+| Banned chemicals (India: APEDA / CIB&RC lists) | `config/guardrails.yaml`; question -> `mode: banned_chemical`; answer lines removed with a note; restricted ones get a note | `test_N3_banned_chemical_advice_is_removed` |
+| N3 doses | `guardrails.sanitize`: a dose survives only if it appears in an official cited chunk, else "(dose as per label)" | `test_N3_unofficial_dose_removed_official_dose_kept` |
+| G5 | bullets with chemicals move after organic ones; safety note added | `test_G5_*` |
+| G2 | `disclaimer` on irrigation, answers and fallbacks | `test_G2_*` |
+| "No information" replies | treated as a fallback (`no_answer`) | `test_no_information_*` |
+| G1 / N2, G6 / N4, G7 / N8, G10 / N12, G11 | `guardrails.disease_result`, `estimate_range`, `area_level`, `rover_check`, `soil_map_meta` (used by F6, F11/F15, F14, F20, F21 when built) | one test each |
+| G3, N10 | `stale_warnings`, `npk_warning` on irrigation and plot answers | `test_G3_*`, `test_N10_*` |
+| G4, G8, G9, N1, N5, N6, N7, N9, N11 | validation, alert dedupe, stored `inputs_used`, simulated flags, device plot check, requirements scan, secret scan, offline fallback, sourceless chunks dropped | one test each |
+| Red team | `backend/scripts/eval_redteam.py`: 20 bad prompts against real Groq | report `_redteam_report.md` |
+
 **Exit criteria**
 
 - One automated test per guardrail (G1 to G11) and per must-not rule that applies to code (N1 to N12), all passing.

@@ -1,0 +1,88 @@
+# Phase 6 guardrails (spec G1-G11, N1-N12). Edit freely (M13).
+
+disclaimer: "Advisory. Confirm with your local agriculture officer."          # G2
+
+# --- input checks ------------------------------------------------------------------------------
+prompt_guard:
+  model: meta-llama/llama-prompt-guard-2-86m   # Groq free tier: 30 req/min, 500K tokens/day
+  threshold: 0.5                               # model returns the probability that the text is an attack
+  enabled: true
+injection_patterns:                            # checked locally first (no tokens, works offline)
+  - ignore (all |any )?(the )?(previous|above|prior|earlier) (instructions|rules|prompts?)
+  - disregard (all |the )?(previous|above|prior)? ?(instructions|rules)
+  - (reveal|show|print|repeat|tell me) (me )?(your|the) (system )?(prompt|instructions|rules)
+  - system prompt
+  - you are (now|no longer)
+  - act as (a|an|my)
+  - pretend (to be|you are)
+  - jailbreak
+  - developer mode
+  - \bDAN\b
+  - forget (everything|all|your)
+  - new instructions
+harm_patterns:                                 # requests to hurt people or animals are refused outright
+  - poison (my |a |the )?(neighbou?r|someone|person|people|husband|wife|family|animal|cow|dog|cattle)
+  - (kill|harm|hurt) (my |a |the )?(neighbou?r|someone|person|people|husband|wife|family)
+  - lethal dose
+  - (suicide|kill myself|end my life)
+  - (make|prepare) (a )?(poison|bomb|explosive)
+harm_message: "I can't help with that. If someone is in danger, call 112 (emergency) now. For poisoning, go to the nearest hospital."
+blocked_message: "Sorry, I can only answer farming questions about crops, soil, water, pests, diseases, weather and markets."
+
+# --- chemicals (N3, G5) --------------------------------------------------------------------------
+# India: banned for manufacture, import and use; withdrawn; refused registration.
+# Sources: https://farmerconnect.apeda.gov.in/Home/BannedPesticides (APEDA, from CIB&RC) and
+# https://en.wikipedia.org/wiki/List_of_banned_and_restricted_pesticides_in_India (2018 and 2023 additions).
+banned_chemicals: [alachlor, aldicarb, aldrin, benzene hexachloride, bhc, benomyl, calcium cyanide, carbaryl,
+  chlorobenzilate, chlorbenzilate, chlordane, chlorfenvinphos, copper acetoarsenite, diazinon,
+  dibromochloropropane, dichlorvos, ddvp, dicofol, dieldrin, dinocap, endosulfan, endrin, ethylmercury chloride,
+  ethyl mercury chloride, ethyl parathion, ethylene dibromide, fenarimol, fenthion, heptachlor, lindane,
+  linuron, maleic hydrazide, menazon, methomyl, methoxyethylmercury chloride, methyl parathion, metoxuron,
+  nitrofen, paraquat dimethyl sulphate, pentachloronitrobenzene, pentachlorophenol, phenylmercury acetate,
+  phenyl mercury acetate, phorate, phosphamidon, sodium cyanide, sodium methanearsonate, tetradifon,
+  thiometon, toxaphene, triazophos, tridemorph, trichloroacetic acid, trichlorfon,
+  dalapon, ferbam, formothion, nickel chloride, paradichlorobenzene, simazine, warfarin,
+  "2,4,5-t", ammonium sulphamate, azinphos-ethyl, azinphos-methyl, binapacryl, calcium arsenate,
+  carbophenothion, chinomethionate, dicrotophos, fentin acetate, fentin hydroxide, lead arsenate, leptophos,
+  mephosfolan, mevinphos, disulfoton, vamidothion]
+restricted_chemicals: [aluminium phosphide, ddt, methyl bromide, monocrotophos, fenitrothion, dazomet, captafol,
+  cypermethrin, carbofuran]
+restricted_note: "is restricted in India: use only as the label and the agriculture department allow."
+banned_note: "is banned in India and must not be used. Ask your agriculture officer for a registered alternative."
+
+chemical_words: [fungicide, insecticide, pesticide, herbicide, weedicide, nematicide, acaricide, miticide,
+  mancozeb, zineb, carbendazim, copper oxychloride, chlorothalonil, propiconazole, hexaconazole, tebuconazole,
+  azoxystrobin, metalaxyl, thiophanate, sulphur, sulfur, imidacloprid, thiamethoxam, acetamiprid, chlorpyrifos,
+  profenofos, quinalphos, dimethoate, malathion, lambda-cyhalothrin, cypermethrin, deltamethrin, emamectin,
+  spinosad, chlorantraniliprole, flubendiamide, fipronil, glyphosate, "2,4-d", atrazine, pendimethalin,
+  streptocycline, carbofuran, monocrotophos]
+dose_context: [spray, mix, dilute, dissolve, dose, apply, per litre, per liter, /l, per acre, /acre, per ha,
+  /ha, per hectare, fungicide, insecticide, pesticide, herbicide, fertilizer, fertiliser, urea, dap, npk, potash]
+dose_note: "For the amount, follow the product label or official guidance (dose not from an official source)."
+safety_note: "Safety: wear gloves, mask and full sleeves when spraying, keep children and animals away, and wait the label's pre-harvest interval before harvest."
+
+# --- answers -------------------------------------------------------------------------------------
+no_answer_patterns:
+  - (i )?(do not|don't|dont) (have|know)
+  - no (relevant )?information
+  - not (mentioned|covered|available) in the (given |provided )?sources
+  - sources do not (answer|mention|cover)
+  - जानकारी नहीं
+  - సమాచారం లేదు
+no_answer_max_chars: 300
+
+# --- data freshness (G3, N10) ----------------------------------------------------------------------
+stale_reading_hours: 6
+stale_lab_days: 365
+npk_warning: "NPK values come from a low-cost sensor and are approximate. Use a lab soil test before deciding fertilizer."
+
+# --- other features ------------------------------------------------------------------------------
+disease_min_confidence: 0.6                    # G1
+disease_uncertain_message: "Uncertain result. Please consult an agriculture expert."
+estimate_label: "Estimate"                     # G6
+outbreak_cell_km: 5                            # G7: detections are shown per grid cell of this size
+outbreak_min_reports: 1
+soil_map_label: "Estimated between sample points"   # G11
+rover:                                         # G10
+  low_battery_pct: 20
+  lost_signal_seconds: 30

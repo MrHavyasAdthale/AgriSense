@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models import AnswerCache, LlmUsage
+from app.services import guardrails
 from app.services.rules import load_rules
 
 _SCRIPTS = [("hi", r"[ऀ-ॿ]"), ("bn", r"[ঀ-৿]"), ("pa", r"[਀-੿]"),
@@ -196,9 +197,27 @@ def usage_report(db: Session, now: datetime | None = None) -> dict:
             "within_target": avg is None or avg < cfg["target_avg_tokens"]}
 
 
+def prompt_guard_score(text: str) -> float | None:
+    """Groq Llama Prompt Guard 2: probability that the text is a prompt attack. None if unavailable."""
+    c = guardrails.cfg()["prompt_guard"]
+    key = get_settings().groq_api_key
+    if not c["enabled"] or key is None or not key.get_secret_value().strip():
+        return None
+    try:
+        with httpx.Client(base_url=load_rules("generation")["base_url"], timeout=10, transport=_transport) as client:
+            resp = client.post("/chat/completions", headers={"Authorization": f"Bearer {key.get_secret_value().strip()}"},
+                               json={"model": c["model"], "messages": [{"role": "user", "content": text}]})
+        if resp.status_code != 200:
+            return None
+        return float(resp.json()["choices"][0]["message"]["content"].strip())
+    except (httpx.HTTPError, ValueError, KeyError, IndexError):
+        return None
+
+
 def _sources(chunks: list[dict]) -> list[dict]:
     return [{"n": i, "chunk_id": c["chunk_id"], "source": c["source"], "url": c["url"], "official": c.get("official"),
-             "organic": c.get("organic"), "score": c.get("score"), "excerpt": c["text"][:300]}
+             "organic": c.get("organic"), "score": c.get("score"), "excerpt": c["text"][:300],
+             "text": c["text"] if c.get("official") else guardrails.sanitize_chunk(c["text"], False)}
             for i, c in enumerate(chunks, 1)]
 
 
@@ -207,9 +226,10 @@ def _fallback(search: dict, language: str, reason: str, note: str) -> dict:
     chunks = search["results"][:n]
     return {"question": search["question"], "mode": "sources_only", "fallback_reason": reason, "message": note,
             "answer": None, "language": language, "sources": _sources(chunks), "cited": [],
-            "chunks": [{"n": i, "text": c["text"], "source": c["source"], "url": c["url"]}
+            "chunks": [{"n": i, "text": guardrails.sanitize_chunk(c["text"], bool(c.get("official"))),
+                        "source": c["source"], "url": c["url"], "official": bool(c.get("official"))}
                        for i, c in enumerate(chunks, 1)],
-            "dose_note": search.get("dose_note"), "tokens": 0}
+            "dose_note": search.get("dose_note"), "tokens": 0, "disclaimer": guardrails.disclaimer()}
 
 
 FALLBACK_NOTES = {
@@ -218,6 +238,7 @@ FALLBACK_NOTES = {
     "budget": "Today's free AI limit is used up. Here is what the knowledge base says, with sources.",
     "error": "The AI service is not reachable. Here is what the knowledge base says, with sources.",
     "truncated": "The AI answer was cut off. Here is what the knowledge base says, with sources.",
+    "no_answer": "The AI could not answer from the sources. Here is what the knowledge base says, with sources.",
     "rejected_no_source": "The AI answer did not cite a source, so it was not shown. Here are the sources instead.",
 }
 
@@ -267,9 +288,20 @@ def answer(db: Session, search: dict, language: str | None = None, plot_text: st
     if not cited:
         log("rejected_no_source", usage, latency)
         return _fallback(search, language, "rejected_no_source", FALLBACK_NOTES["rejected_no_source"])
+    official_texts = [chunks[n - 1]["text"] for n in cited if chunks[n - 1].get("official")]
+    checked = guardrails.sanitize(text, official_texts, treatment=search.get("treatment_question", True))
+    if checked.no_answer:
+        log("no_answer", usage, latency)
+        return _fallback(search, language, "no_answer", FALLBACK_NOTES["no_answer"])
+    cited = sorted({int(n) for n in _CITE.findall(checked.text) if 1 <= int(n) <= len(chunks)})
+    if not cited:  # the guardrails removed every cited point
+        log("rejected_no_source", usage, latency)
+        return _fallback(search, language, "rejected_no_source", FALLBACK_NOTES["rejected_no_source"])
     log("ok", usage, latency)
-    response = {"question": question, "mode": "generated", "answer": text, "language": language,
+    response = {"question": question, "mode": "generated", "answer": checked.text, "language": language,
                 "sources": _sources(chunks), "cited": cited, "dose_note": search.get("dose_note"),
+                "safety_notes": checked.notes, "guardrail_removed": checked.removed,
+                "disclaimer": guardrails.disclaimer(),
                 "model": cfg["model"], "tokens": int(usage.get("total_tokens") or 0)}
     db.add(AnswerCache(key=key, question=question, crop=search.get("crop"), language=language, response=response,
                        created_at=now))

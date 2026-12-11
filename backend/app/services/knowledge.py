@@ -189,6 +189,8 @@ def search(question: str, crop: str | None = None, disease: str | None = None, t
             rank_score += boosts["organic"]
             reasons.append("organic option")
         source = meta.get("source") or meta.get("source_file")
+        if not source:  # N11: never show knowledge text without naming its source
+            continue
         results.append({
             "chunk_id": h["chunk_id"], "text": h["text"], "score": round(h["score"], 4),
             "rank_score": round(rank_score, 4), "boosted_for": reasons,

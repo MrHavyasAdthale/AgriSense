@@ -30,6 +30,11 @@ on Hugging Face, click "Agree and access", then `hf auth login` once.
 | 4 | MandiBench, AGMARK dump | F11 price history and offline fallback | planned |
 | 4-5 | v8shanth/india-crop-yield-prediction, CropBench, TFSMAG | F9 / F15 yield and price ranges (low, likely, high) | planned |
 | 5 | vinod-anbalagan/indian-agri-advice-multilingual | F16 Telugu/Hindi advice | planned |
+| 1 | AI71ai/agrillm-train-146k, judicialmind/KCC-Pairs (NC) | Extra knowledge base Q&A | planned |
+| 3 | Voxel51/CropAndWeed (non-commercial) | F6 extension: weed detection, hackathon only | planned |
+| 1/4 | Prazzwal07/soil_data, vancouverevs/adaption-afriadapt-agri-qa | Soil reference values; pest and crop rescue advice | planned, after the owners confirm reuse (license not stated) |
+
+All 21 datasets in the manifest are part of the plan; see `docs/implementation.md` section 3 for the phase each one feeds.
 
 Live APIs (called by the backend, not downloaded): Open-Meteo (F4, F5),
 data.gov.in Agmarknet (F11, free key in `.env`), SoilGrids (default soil

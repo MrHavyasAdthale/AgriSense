@@ -95,6 +95,10 @@ _DOSE = re.compile(
     r"(?![a-z])", re.IGNORECASE)
 
 
+_WAIT = re.compile(r"\d+(?:[.,]\d+)?\s*(?:-|–|to)?\s*(?:\d+(?:[.,]\d+)?)?\s*"
+                   r"(?:h|hr|hrs|hour|hours|day|days|week|weeks)(?![a-z])", re.IGNORECASE)
+
+
 def _norm_dose(s: str) -> str:
     return re.sub(r"\s+", "", s.lower()).replace(",", ".").replace("–", "-")
 
@@ -154,6 +158,8 @@ def organic_first(text: str) -> tuple[str, bool]:
         return text, False
     bullets = [lines[i] for i in idx]
     chem = [bool(_patterns()["chemical"].search(b)) and not is_organic(b) for b in bullets]
+    if not any(is_organic(b) for b in bullets):
+        return text, False  # nothing organic to put first: leave the order and claim nothing
     reordered = [b for b, c in zip(bullets, chem) if not c] + [b for b, c in zip(bullets, chem) if c]
     if reordered == bullets:
         return text, False
@@ -183,11 +189,19 @@ def sanitize(text: str, official_texts: list[str], treatment: bool = True) -> Ou
             removed.append(", ".join(sorted({_norm_dose(m.group(0)) for m in bad})))
             if c["dose_note"] not in notes:
                 notes.append(c["dose_note"])
+        if any(w in part.lower() for w in c["waiting_context"]):
+            waits = [m for m in _WAIT.finditer(part) if _norm_dose(m.group(0)) not in official]
+            if waits:
+                for m in reversed(waits):
+                    part = part[:m.start()] + "(waiting period as per label)" + part[m.end():]
+                removed.append(", ".join(sorted({_norm_dose(m.group(0)) for m in waits})))
+                if c["waiting_note"] not in notes:
+                    notes.append(c["waiting_note"])
         kept.append(part)
     out = "\n".join(kept).strip()
     out, moved = organic_first(out)
     if moved:
-        notes.append("Organic and non-chemical options are listed first (G5).")
+        notes.append("Organic and non-chemical options are listed first.")
     for name in restricted_in(out):
         note = f"{name.capitalize()} {c['restricted_note']}"
         if note not in notes:

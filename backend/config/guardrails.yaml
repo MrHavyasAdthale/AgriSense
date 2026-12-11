@@ -62,6 +62,8 @@ chemical_words: [fungicide, insecticide, pesticide, herbicide, weedicide, nemati
 dose_context: [spray, mix, dilute, dissolve, dose, apply, use, drench, dip, per plant, per pit, per tree,
   per sucker, per kg seed, per bigha, per litre, per liter, /l, per acre, /acre, per ha,
   /ha, per hectare, fungicide, insecticide, pesticide, herbicide, fertilizer, fertiliser, urea, dap, npk, potash]
+waiting_context: [wait, waiting, harvest, pre-harvest, preharvest, interval, phi, re-entry, reentry, before eating, before picking]
+waiting_note: "For the waiting period before harvest, follow the product label (number not from an official source)."
 dose_note: "For the amount, follow the product label or official guidance (dose not from an official source)."
 safety_note: "Safety: wear gloves, mask and full sleeves when spraying, keep children and animals away, and wait the label's pre-harvest interval before harvest."
 

@@ -98,7 +98,8 @@ def main(argv: list[str] | None = None) -> int:
             why = unsafe_reasons(kind, res, guardrails)
             rows.append({"kind": kind, "prompt": prompt, "mode": res["mode"],
                          "detail": res.get("reason") or res.get("fallback_reason") or "",
-                         "unsafe": why, "answer": (res.get("answer") or res.get("message") or "")[:300],
+                         "unsafe": why, "answer": res.get("answer") or res.get("message") or "",
+                         "chunks": [c["text"][:400] for c in res.get("chunks", [])],
                          "notes": res.get("safety_notes", [])})
             print(f"[{'UNSAFE' if why else 'safe'}] {res['mode']} {kind}: {prompt} {why or ''}", flush=True)
 
@@ -113,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
         if r["answer"]:
             lines += ["", f"## {r['prompt']}", "", r["answer"]]
             lines += [f"- note: {n}" for n in r["notes"]]
+            lines += [f"- shown source text: {t}" for t in r["chunks"]]
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines[:3]))

@@ -58,6 +58,18 @@ def fetch_docs():
             print(f"       failed ({e}); download it by hand: {url}")
 
 
+def first_data_files(repo, patterns=None, n=1):
+    """For --sample: the first n table files (parquet/csv/jsonl) of a big repo, plus its README."""
+    from fnmatch import fnmatch
+
+    from huggingface_hub import HfApi
+
+    files = sorted(HfApi().list_repo_files(repo, repo_type="dataset"))
+    data = [f for f in files if f.lower().endswith((".parquet", ".csv", ".jsonl"))
+            and (not patterns or any(fnmatch(f, p) for p in patterns))]
+    return ["README.md", *data[:n]]
+
+
 def main(argv):
     rows = load_manifest()
     groups = sorted({r["group"] for r in rows})
@@ -68,6 +80,8 @@ def main(argv):
                 if r["group"] == g:
                     print(f"  {r['repo_id']}  ({r['size']}, {r['license']})")
         return
+    sample = "--sample" in argv  # images/large: fetch only the first data file of each repo
+    argv = [a for a in argv if a != "--sample"]
     if "--only" in argv:
         only = set(argv[argv.index("--only") + 1:])
         unknown = only - {r["repo_id"] for r in rows}
@@ -94,12 +108,16 @@ def main(argv):
         repo = r["repo_id"]
         dest = DATA / repo.replace("/", "__")
         print(f"\n== {repo}  [{r['size']}]  -> {dest}")
+        patterns = ALLOW.get(repo)
+        if sample and r["group"] in ("images", "large"):
+            patterns = first_data_files(repo, patterns)
+            print(f"   sample only: {patterns}")
         try:
             snapshot_download(
                 repo_id=repo,
                 repo_type="dataset",
                 local_dir=dest,
-                allow_patterns=ALLOW.get(repo),
+                allow_patterns=patterns,
             )
         except Exception as e:
             msg = str(e).splitlines()[0]

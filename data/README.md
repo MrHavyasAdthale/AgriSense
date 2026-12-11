@@ -9,7 +9,7 @@ Everything in this folder except this README is git-ignored.
 ## Phase 1: clean the downloaded data
 
 ```
-python datasets/download_datasets.py small      # or: gated / images / large / all
+python datasets/download_datasets.py small      # or: gated / images / large / all (add --sample for one file per big repo)
 python -m pipeline.clean                        # cleans whatever is downloaded
 ```
 

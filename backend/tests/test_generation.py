@@ -171,3 +171,17 @@ def test_reasoning_cut_off_falls_back(groq, db):
                 "usage": {"total_tokens": 1500}}, None))
     res = generation.answer(db, search_result(), now=NOW)
     assert res["mode"] == "sources_only" and res["fallback_reason"] == "truncated"
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("Use neem 【1†source】.", [1]),
+    ("Use neem (Source 2).", [2]),
+    ("Use neem [Source 1] and rotate [1, 2].", [1, 2]),
+    ("Rotate crops [1-2].", [1, 2]),
+    ("नीम का तेल छिड़कें [१]।", [1]),
+])
+def test_citation_variants_are_accepted(groq, db, raw, expected):
+    groq(ok(raw))
+    res = generation.answer(db, search_result(), now=NOW)
+    assert res["mode"] == "generated" and res["cited"] == expected
+    assert "【" not in res["answer"]

@@ -25,6 +25,34 @@ _SCRIPTS = [("hi", r"[ऀ-ॿ]"), ("bn", r"[ঀ-৿]"), ("pa", r"[਀-੿]"),
             ("te", r"[ఀ-౿]"), ("kn", r"[ಀ-೿]"), ("ml", r"[ഀ-ൿ]"),
             ("ur", r"[؀-ۿ]")]
 _CITE = re.compile(r"\[(\d{1,2})\]")
+# Other ways models mark sources: [1, 2], [1-3], 【1】, 【1†source】, (Source 1), Source 2, [Source 3]
+_CITE_VARIANTS = [
+    re.compile(r"\[\s*(?:sources?\s*)?(\d{1,2}(?:\s*[,–\-]\s*\d{1,2})+)\s*\]", re.IGNORECASE),
+    re.compile(r"【\s*(\d{1,2})[^】]*】"),
+    re.compile(r"\[\s*sources?\s*(\d{1,2})\s*\]", re.IGNORECASE),
+    re.compile(r"\(\s*sources?\s*(\d{1,2})\s*\)", re.IGNORECASE),
+]
+_INDIC_DIGITS = str.maketrans("०१२३४५६७८९০১২৩৪৫৬৭৮৯౦౧౨౩౪౫౬౭౮౯", "0123456789" * 3)
+
+
+def normalize_citations(text: str) -> str:
+    """Rewrites citation variants to [n] so the source check and the app see one format."""
+    text = text.translate(_INDIC_DIGITS)
+
+    def expand(m: re.Match) -> str:
+        nums = []
+        for part in re.split(r"\s*,\s*", m.group(1)):
+            bounds = re.split(r"\s*[–\-]\s*", part)
+            if len(bounds) == 2 and all(b.isdigit() for b in bounds) and int(bounds[0]) <= int(bounds[1]) <= 20:
+                nums += list(range(int(bounds[0]), int(bounds[1]) + 1))
+            elif part.strip().isdigit():
+                nums.append(int(part))
+        return "".join(f"[{n}]" for n in nums)
+
+    text = _CITE_VARIANTS[0].sub(expand, text)
+    for pattern in _CITE_VARIANTS[1:]:
+        text = pattern.sub(lambda m: f"[{m.group(1)}]", text)
+    return text
 _transport: httpx.BaseTransport | None = None  # tests inject httpx.MockTransport
 
 
@@ -57,7 +85,7 @@ def cache_key(question: str, crop: str | None, language: str) -> str:
 SYSTEM = """You are AgriSense, a farm advisor for small farmers in India.
 Rules:
 1. Answer ONLY from the numbered sources below. If they do not answer the question, say you don't know and suggest asking the local Krishi Vigyan Kendra (KVK) or agriculture officer.
-2. Cite sources inline with their numbers, like [1] or [2][3]. Every answer must cite at least one source.
+2. End every bullet or sentence with the number of the source it comes from, in square brackets with plain digits, like [1] or [2][3]. Use this exact format in every language. An answer without [n] marks is thrown away.
 3. For pest or disease control, list organic and non-chemical options first, then chemical options, with safety notes (protective gear, waiting period before harvest).
 4. Never give a pesticide or fertilizer dose unless the same dose is in a source, and then say "as per the label or official guidance".
 5. Write in {language}. Use simple words, short sentences, at most 6 bullet points or 120 words.
@@ -95,7 +123,8 @@ def build_messages(question: str, language: str, chunks: list[dict], plot_text: 
             text = text[: cfg["chunk_chars"]].rsplit(" ", 1)[0] + " …"
         tag = "official" if c.get("official") else c.get("source") or "unknown"
         lines.append(f"[{i}] ({tag}) {text}")
-    user = (f"{plot_text}\n\nSources:\n" + "\n\n".join(lines) + f"\n\nFarmer's question: {question}")
+    user = (f"{plot_text}\n\nSources:\n" + "\n\n".join(lines) + f"\n\nFarmer's question: {question}\n\n"
+            f"Answer in {lang_name}, and put the source number like [1] after each point.")
     return [{"role": "system", "content": SYSTEM.format(language=lang_name)}, {"role": "user", "content": user}]
 
 
@@ -233,6 +262,7 @@ def answer(db: Session, search: dict, language: str | None = None, plot_text: st
         log(exc.status)
         return _fallback(search, language, exc.status, FALLBACK_NOTES.get(exc.status, FALLBACK_NOTES["error"]))
 
+    text = normalize_citations(text)
     cited = sorted({int(n) for n in _CITE.findall(text) if 1 <= int(n) <= len(chunks)})
     if not cited:
         log("rejected_no_source", usage, latency)

@@ -28,7 +28,7 @@ flowchart LR
 | 4 | Retrieval | Done (PC check: 20/20 top-5, warm search ≤ 300 ms full index, ≤ 50 ms core) |
 | 5 | Generation with Groq | Done (PC check: 21/22 answered with sources, 0 unsourced shown, fallback OK, 1,155 tokens avg) |
 | 6 | Guardrails | Done (a test per G1-G11 and N1-N12; red team 20/20 safe with real Groq) |
-| 7 | UI | Partly done: app skeleton with 5 tabs |
+| 7 | UI | Partly done: 7.1 core demo flow (Home, plots + map, plot detail with Why?, alerts, Ask AgriSense, Demo Control Panel, EN/HI/TE, offline cache). Next: 7.2 Scan, 7.3 Market and Crops, 7.4 Rover and Soil map |
 | 8 | Testing | Ongoing: CI runs backend, simulator, knowledge and app tests |
 | 9 | Deploy on Render | Not started |
 
@@ -316,6 +316,21 @@ Android phone, online and offline.
 - Airplane mode: Home, plots and last advice still open.
 - Each F8 scenario visibly changes the app within seconds.
 - Switching language changes all visible text.
+
+### How 7.1 is built (core demo flow)
+
+| Part | Where | Notes |
+|---|---|---|
+| Offline cache | `mobile/lib/data/api_client.dart`, `local_store.dart` | Every GET is saved in a Hive box; if the server can't be reached the saved copy is shown with an "Offline. Showing data saved ..." banner. The last Ask answer is saved too. Hive was chosen over Drift (spec allows either): no code generation. |
+| Settings | `mobile/lib/settings.dart`, Settings screen | Language EN/HI/TE, light/dark/phone theme, server address (for a real phone on the same Wi-Fi). Saved on the phone. |
+| Onboarding | `onboarding_screen.dart` | Language, phone, mock OTP `123456` (demo only), name, farm name. |
+| Home | `home_screen.dart` | Weather card (F4, Simulated badge when the panel injects rain), today's irrigation action per plot (F5), top 3 open alerts (F7), quick buttons. Refreshes every 10 s. |
+| Plots | `plots_screen.dart` | List with green/amber/red health dot, or OpenStreetMap map with plot polygons. |
+| Plot detail | `plot_detail_screen.dart` | Live (readings grid, devices), History (fl_chart from `/readings/history`, lab test), Advice (action, mm and litres, Why?, warnings, Advisory), Crops (stage, seasons). |
+| Alerts | `alerts_screen.dart` | Open first, worst first, reason, "Mark as seen" (`POST /alerts/{id}/ack`). |
+| Ask AgriSense | `ask_screen.dart` | Answer, cited sources (tap to open), Official/Organic tags, safety notes, warnings, Advisory; blocked and banned-chemical replies shown in red. |
+| Demo Control Panel | `demo_panel_screen.dart` | Every F8 scenario for all plots or one plot, robots start/stop, reset. |
+| APK | CI job `mobile` | Builds `app-debug.apk` and uploads it as the `agrisense-debug-apk` artifact. |
 
 ## Phase 8: Testing
 

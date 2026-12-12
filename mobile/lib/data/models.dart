@@ -80,3 +80,43 @@ class SensorReading {
         humidity: _d(json['humidity']),
       );
 }
+
+/// One F7 alert. severity: info < warning < critical.
+class AlertItem {
+  const AlertItem({
+    required this.id,
+    required this.plotId,
+    required this.type,
+    required this.severity,
+    required this.message,
+    required this.reason,
+    required this.createdAt,
+    required this.acknowledged,
+    required this.simulated,
+  });
+
+  final int id;
+  final String plotId;
+  final String type;
+  final String severity;
+  final String message;
+  final String? reason;
+  final DateTime createdAt;
+  final bool acknowledged;
+  final bool simulated;
+
+  static const _rank = {'info': 0, 'warning': 1, 'critical': 2};
+  int get rank => _rank[severity] ?? 0;
+
+  factory AlertItem.fromJson(String plotId, Map<String, dynamic> j) => AlertItem(
+        id: j['id'] as int,
+        plotId: plotId,
+        type: j['type'] as String,
+        severity: j['severity'] as String,
+        message: j['message'] as String,
+        reason: j['reason'] as String?,
+        createdAt: DateTime.parse(j['created_at'] as String),
+        acknowledged: j['acknowledged'] as bool? ?? false,
+        simulated: j['simulated'] as bool? ?? false,
+      );
+}

@@ -258,6 +258,576 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Advisory. Confirm with your local agriculture officer.'**
   String get advisoryDisclaimer;
+
+  /// No description provided for @offlineBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline. Showing data saved {time}.'**
+  String offlineBanner(String time);
+
+  /// No description provided for @askFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not get an answer. Check the connection and try again.'**
+  String get askFailed;
+
+  /// No description provided for @aboutText.
+  ///
+  /// In en, this message translates to:
+  /// **'AgriSense gives plot-level farm advice from soil sensors, weather and trusted sources. In this demo the field robots are simulated.'**
+  String get aboutText;
+
+  /// No description provided for @acknowledge.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as seen'**
+  String get acknowledge;
+
+  /// No description provided for @acknowledged.
+  ///
+  /// In en, this message translates to:
+  /// **'Seen'**
+  String get acknowledged;
+
+  /// No description provided for @airTemp.
+  ///
+  /// In en, this message translates to:
+  /// **'Air temperature'**
+  String get airTemp;
+
+  /// No description provided for @allPlots.
+  ///
+  /// In en, this message translates to:
+  /// **'All plots'**
+  String get allPlots;
+
+  /// No description provided for @applyTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to'**
+  String get applyTo;
+
+  /// No description provided for @askAboutPlot.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask'**
+  String get askAboutPlot;
+
+  /// No description provided for @askAgriSense.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask AgriSense'**
+  String get askAgriSense;
+
+  /// No description provided for @askBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'This question cannot be answered.'**
+  String get askBlocked;
+
+  /// No description provided for @askHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask about crops, pests, soil or water. Answers come with their sources.'**
+  String get askHint;
+
+  /// No description provided for @askNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No trusted source covers this question yet.'**
+  String get askNotFound;
+
+  /// No description provided for @askPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your question'**
+  String get askPlaceholder;
+
+  /// No description provided for @batteryValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery {pct}%'**
+  String batteryValue(String pct);
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @chooseLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your language'**
+  String get chooseLanguage;
+
+  /// No description provided for @dayWater.
+  ///
+  /// In en, this message translates to:
+  /// **'Crop uses {etc} mm, rain {rain} mm'**
+  String dayWater(String etc, String rain);
+
+  /// No description provided for @days7.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get days7;
+
+  /// No description provided for @demoDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo controls are switched off on this server.'**
+  String get demoDisabled;
+
+  /// No description provided for @demoExplainer.
+  ///
+  /// In en, this message translates to:
+  /// **'For demos only: these switches change what the simulated robots report.'**
+  String get demoExplainer;
+
+  /// No description provided for @demoOtpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo: enter {code}'**
+  String demoOtpHint(String code);
+
+  /// No description provided for @devices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get devices;
+
+  /// No description provided for @farmName.
+  ///
+  /// In en, this message translates to:
+  /// **'Farm name'**
+  String get farmName;
+
+  /// No description provided for @getStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Get started'**
+  String get getStarted;
+
+  /// No description provided for @hours24.
+  ///
+  /// In en, this message translates to:
+  /// **'24 h'**
+  String get hours24;
+
+  /// No description provided for @hours48.
+  ///
+  /// In en, this message translates to:
+  /// **'48 h'**
+  String get hours48;
+
+  /// No description provided for @humidity.
+  ///
+  /// In en, this message translates to:
+  /// **'Humidity'**
+  String get humidity;
+
+  /// No description provided for @humidityValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Humidity {pct}%'**
+  String humidityValue(String pct);
+
+  /// No description provided for @irrigateInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{Irrigate in 1 day} other{Irrigate in {days} days}}'**
+  String irrigateInDays(int days);
+
+  /// No description provided for @irrigateToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Irrigate today'**
+  String get irrigateToday;
+
+  /// No description provided for @irrigationAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply {mm} mm (about {litres} litres)'**
+  String irrigationAmount(String mm, String litres);
+
+  /// No description provided for @labTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Soil lab test'**
+  String get labTest;
+
+  /// No description provided for @lastAnswerSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Last answer (saved on this phone)'**
+  String get lastAnswerSaved;
+
+  /// No description provided for @listView.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get listView;
+
+  /// No description provided for @litresValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{litres} L'**
+  String litresValue(String litres);
+
+  /// No description provided for @loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get loading;
+
+  /// No description provided for @mapView.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get mapView;
+
+  /// No description provided for @nextDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Next days'**
+  String get nextDays;
+
+  /// No description provided for @noLabTest.
+  ///
+  /// In en, this message translates to:
+  /// **'No lab test yet. Nutrient advice needs one.'**
+  String get noLabTest;
+
+  /// No description provided for @noOpenAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'No open alerts. All plots look fine.'**
+  String get noOpenAlerts;
+
+  /// No description provided for @noReadings.
+  ///
+  /// In en, this message translates to:
+  /// **'No sensor readings yet.'**
+  String get noReadings;
+
+  /// No description provided for @noValidReading.
+  ///
+  /// In en, this message translates to:
+  /// **'No valid soil reading'**
+  String get noValidReading;
+
+  /// No description provided for @official.
+  ///
+  /// In en, this message translates to:
+  /// **'Official'**
+  String get official;
+
+  /// No description provided for @onForAllPlots.
+  ///
+  /// In en, this message translates to:
+  /// **'On for all plots'**
+  String get onForAllPlots;
+
+  /// No description provided for @organic.
+  ///
+  /// In en, this message translates to:
+  /// **'Organic'**
+  String get organic;
+
+  /// No description provided for @otp.
+  ///
+  /// In en, this message translates to:
+  /// **'OTP'**
+  String get otp;
+
+  /// No description provided for @phoneNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile number'**
+  String get phoneNumber;
+
+  /// No description provided for @resetDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset demo'**
+  String get resetDemo;
+
+  /// No description provided for @robotsRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Robots running'**
+  String get robotsRunning;
+
+  /// No description provided for @robotsStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Robots stopped'**
+  String get robotsStopped;
+
+  /// No description provided for @save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get save;
+
+  /// No description provided for @scDrySpell.
+  ///
+  /// In en, this message translates to:
+  /// **'Dry spell'**
+  String get scDrySpell;
+
+  /// No description provided for @scHeatWave.
+  ///
+  /// In en, this message translates to:
+  /// **'Heat wave'**
+  String get scHeatWave;
+
+  /// No description provided for @scHeavyRain.
+  ///
+  /// In en, this message translates to:
+  /// **'Heavy rain coming'**
+  String get scHeavyRain;
+
+  /// No description provided for @scHighHumidity.
+  ///
+  /// In en, this message translates to:
+  /// **'High humidity'**
+  String get scHighHumidity;
+
+  /// No description provided for @scPestSpotted.
+  ///
+  /// In en, this message translates to:
+  /// **'Pest spotted'**
+  String get scPestSpotted;
+
+  /// No description provided for @scRobotOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Robot offline'**
+  String get scRobotOffline;
+
+  /// No description provided for @scSensorFault.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor fault'**
+  String get scSensorFault;
+
+  /// No description provided for @scenarios.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenarios'**
+  String get scenarios;
+
+  /// No description provided for @seasons.
+  ///
+  /// In en, this message translates to:
+  /// **'Seasons'**
+  String get seasons;
+
+  /// No description provided for @seeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get seeAll;
+
+  /// No description provided for @send.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get send;
+
+  /// No description provided for @sendOtp.
+  ///
+  /// In en, this message translates to:
+  /// **'Send OTP'**
+  String get sendOtp;
+
+  /// No description provided for @serverAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Server address'**
+  String get serverAddress;
+
+  /// No description provided for @serverHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: http://192.168.1.20:8000'**
+  String get serverHelp;
+
+  /// No description provided for @simulatedRain.
+  ///
+  /// In en, this message translates to:
+  /// **'Heavy rain added by the Demo Control Panel.'**
+  String get simulatedRain;
+
+  /// No description provided for @skipIrrigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip irrigation'**
+  String get skipIrrigation;
+
+  /// No description provided for @soilAndWater.
+  ///
+  /// In en, this message translates to:
+  /// **'Soil and water source'**
+  String get soilAndWater;
+
+  /// No description provided for @soilTemp.
+  ///
+  /// In en, this message translates to:
+  /// **'Soil temperature'**
+  String get soilTemp;
+
+  /// No description provided for @sources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources'**
+  String get sources;
+
+  /// No description provided for @sownOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sown {date}'**
+  String sownOn(String date);
+
+  /// No description provided for @stageValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage: {stage}, day {day}'**
+  String stageValue(String stage, String day);
+
+  /// No description provided for @tabAdvice.
+  ///
+  /// In en, this message translates to:
+  /// **'Advice'**
+  String get tabAdvice;
+
+  /// No description provided for @tabCrops.
+  ///
+  /// In en, this message translates to:
+  /// **'Crops'**
+  String get tabCrops;
+
+  /// No description provided for @tabHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get tabHistory;
+
+  /// No description provided for @tabLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get tabLive;
+
+  /// No description provided for @theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get theme;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDark;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLight;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get themeSystem;
+
+  /// No description provided for @topAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get topAlerts;
+
+  /// No description provided for @trigger.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get trigger;
+
+  /// No description provided for @weatherSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Weather: Open-Meteo'**
+  String get weatherSource;
+
+  /// No description provided for @weatherUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Weather not available right now.'**
+  String get weatherUnavailable;
+
+  /// No description provided for @welcomeTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart advice for every plot'**
+  String get welcomeTagline;
+
+  /// No description provided for @why.
+  ///
+  /// In en, this message translates to:
+  /// **'Why?'**
+  String get why;
+
+  /// No description provided for @windValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Wind {kmh} km/h'**
+  String windValue(String kmh);
+
+  /// No description provided for @wrongOtp.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong OTP'**
+  String get wrongOtp;
+
+  /// No description provided for @wxClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get wxClear;
+
+  /// No description provided for @wxCloudy.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloudy'**
+  String get wxCloudy;
+
+  /// No description provided for @wxFog.
+  ///
+  /// In en, this message translates to:
+  /// **'Fog'**
+  String get wxFog;
+
+  /// No description provided for @wxRain.
+  ///
+  /// In en, this message translates to:
+  /// **'Rain'**
+  String get wxRain;
+
+  /// No description provided for @wxStorm.
+  ///
+  /// In en, this message translates to:
+  /// **'Thunderstorm'**
+  String get wxStorm;
+
+  /// No description provided for @yourName.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get yourName;
 }
 
 class _AppLocalizationsDelegate

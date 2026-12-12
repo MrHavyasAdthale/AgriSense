@@ -87,3 +87,14 @@ def test_alert_created_after_reading_ingest(client, seeded, db):
     assert r.status_code == 201
     assert any(a["type"] == "low_moisture" for a in client.get("/api/plots/PLOT-003/alerts").json())
     assert demo.active({"all": {"x": True}, "plots": {}}, "x", None)
+
+
+def test_history_and_alert_ack(client, seeded):
+    hist = client.get("/api/plots/PLOT-001/readings/history", params={"hours": 24}).json()
+    assert hist["bucket"] == "hour" and len(hist["points"]) >= 20 and hist["points"][0]["simulated"] is True
+    client.post("/api/plots/PLOT-001/alerts/check")
+    alerts = client.get("/api/plots/PLOT-001/alerts").json()
+    if alerts:
+        r = client.post(f"/api/plots/PLOT-001/alerts/{alerts[0]['id']}/ack").json()
+        assert r["acknowledged"] is True
+    assert client.post("/api/plots/PLOT-002/alerts/999999/ack").status_code == 404

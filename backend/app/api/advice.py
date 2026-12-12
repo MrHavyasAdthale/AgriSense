@@ -79,3 +79,13 @@ def plot_weather(plot_id: str, db: Session = Depends(get_db)) -> dict:
     if status_ == "fetched":
         ctx = build_context(db, plot)
     return {"plot_id": plot_id, "fetch": status_, "error": error, **ctx.forecast.as_dict()}
+
+
+@router.post("/{plot_id}/alerts/{alert_id}/ack")
+def acknowledge_alert(plot_id: str, alert_id: int, db: Session = Depends(get_db)) -> dict:
+    alert = db.get(Alert, alert_id)
+    if alert is None or alert.plot_id != plot_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Alert not found")
+    alert.acknowledged = True
+    db.commit()
+    return {"id": alert.id, "acknowledged": True}

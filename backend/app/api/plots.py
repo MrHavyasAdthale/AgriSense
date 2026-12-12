@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from geoalchemy2.shape import to_shape
-from sqlalchemy import select
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.readings import to_reading_out
@@ -56,3 +58,24 @@ def latest_reading(plot_id: str, db: Session = Depends(get_db)) -> ReadingOut | 
         .limit(1)
     ).first()
     return to_reading_out(reading) if reading else None
+
+
+@router.get("/{plot_id}/readings/history")
+def reading_history(plot_id: str, hours: int = 48, db: Session = Depends(get_db)) -> dict:
+    """F3: hourly averages of valid readings (flagged readings excluded, G4) for charts."""
+    if db.get(Plot, plot_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Plot not found")
+    hours = max(1, min(hours, 24 * 90))
+    since = datetime.now(timezone.utc) - timedelta(hours=hours)
+    bucket = func.date_trunc("hour" if hours <= 24 * 7 else "day", SensorReading.timestamp)
+    fields = ["soil_moisture", "soil_temp", "air_temp", "humidity", "ph", "ec"]
+    rows = db.execute(
+        select(bucket.label("ts"), *[func.avg(getattr(SensorReading, f)).label(f) for f in fields],
+               func.bool_or(SensorReading.mode == "simulated").label("simulated"))
+        .where(SensorReading.plot_id == plot_id, SensorReading.quality_flag == "ok", SensorReading.timestamp >= since)
+        .group_by("ts").order_by("ts")
+    ).all()
+    return {"plot_id": plot_id, "hours": hours, "bucket": "hour" if hours <= 24 * 7 else "day",
+            "points": [{"t": r.ts.isoformat(), "simulated": bool(r.simulated),
+                        **{f: None if getattr(r, f) is None else round(float(getattr(r, f)), 2) for f in fields}}
+                       for r in rows]}

@@ -1,0 +1,5 @@
+# Embedding model for /api/knowledge/search (sentence-transformers pulls in torch).
+# CPU:  pip install -r requirements-ml.txt
+# NVIDIA GPU: pip install torch --index-url https://download.pytorch.org/whl/cu128 first.
+-r requirements.txt
+sentence-transformers==6.3.0

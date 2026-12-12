@@ -1,0 +1,11 @@
+fastapi[standard]==0.167.0
+SQLAlchemy==2.1.10
+GeoAlchemy2==0.21.0
+psycopg[binary]==3.3.10
+paho-mqtt==2.2.0
+shapely==2.2.0
+pydantic-settings==2.16.4
+PyYAML==6.0.4
+python-multipart==0.0.34
+chromadb==1.5.9
+httpx==0.29.0

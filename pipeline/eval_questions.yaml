@@ -1,0 +1,50 @@
+# Phase 3 exit check: each question must return a relevant chunk in the top 5.
+# A chunk is relevant when, for every group in `all_of`, it contains at least one of the words (case-insensitive).
+# `collection`: agri_knowledge (English model) unless set to agri_knowledge_indic.
+- q: brown rings on tomato leaves
+  all_of: [[early blight, alternaria, target]]
+- q: how to control late blight in potato and tomato
+  all_of: [[late blight, phytophthora]]
+- q: how much water does a crop need, reference evapotranspiration
+  all_of: [[evapotranspiration, ET0, crop coefficient]]
+- q: apple scab symptoms on leaves
+  all_of: [[scab, venturia]]
+- q: powdery mildew on mango flowers, what to do
+  all_of: [[powdery mildew], [mango]]
+- q: fall armyworm in maize management
+  all_of: [[armyworm, spodoptera]]
+- q: registered Beauveria bassiana dose for rice leaf folder
+  all_of: [[beauveria]]
+- q: Trichoderma for root knot nematode in tomato
+  all_of: [[trichoderma], [nematode]]
+- q: neem based azadirachtin spray for cotton aphids
+  all_of: [[azadirachtin, neem]]
+- q: what is crop rotation
+  all_of: [[rotation]]
+- q: paddy blast disease control
+  all_of: [[blast]]
+- q: pink bollworm in cotton
+  all_of: [[bollworm]]
+- q: my soil is too acidic, how do I correct the pH
+  all_of: [[lime, liming, dolomite]]
+- q: benefits of drip irrigation for vegetables
+  all_of: [[drip]]
+- q: rice leaves turning yellow, nitrogen deficiency
+  all_of: [[nitrogen], [yellow]]
+- q: how to control whitefly in chilli
+  all_of: [[whitefly]]
+- q: when is wheat ready to harvest
+  all_of: [[harvest], [wheat]]
+- q: how to prepare vermicompost at home
+  all_of: [[vermicompost, earthworm]]
+- q: banana panama wilt disease
+  all_of: [[panama, fusarium, wilt]]
+- q: aphids on mustard crop
+  all_of: [[aphid], [mustard]]
+# extra checks for the Indian-language collection
+- q: धान की पत्तियाँ पीली क्यों हो रही हैं
+  collection: agri_knowledge_indic
+  all_of: [[धान, चावल]]
+- q: టమాటా పంటలో తెగుళ్ళ నివారణ
+  collection: agri_knowledge_indic
+  all_of: [[టమాటా, టమోటా]]

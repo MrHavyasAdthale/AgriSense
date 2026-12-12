@@ -1,0 +1,22 @@
+group,repo_id,topic,features,size,license,gated,notes,phase,agrisense_use
+small,Solshine/CollegeOfAgricultureAndForestry_Agricultural_Crop_Dataset,Crop recommendation (N P K pH rainfall),F10,1K-10K rows,CC (version not stated),no,Only Crop_recommendation.csv is downloaded,4,F10 crop recommendation: training/validation for the crop scoring model
+small,AbhinavManoj/Learning,Crop recommendation (N P K pH rainfall),F10,276 kB,MIT,no,Card warns: limited geography and fixed conditions,4,F10 crop recommendation: second source to cross-check scores
+small,Prazzwal07/soil_data,Soil samples Nepal-India (pH OM N P2O5 B),F2 F3 F21,68.8 kB,Not stated,no,Ask owner before reuse,1/4,"F2/F21 soil reference values and F10 soil fit, once the owner confirms reuse (license not stated)"
+small,it4lia/soil_moisture_dataset,Soil moisture + irrigation + weather (Italy 2023-2025),F2 F5,31 MB,CC BY-NC-ND 4.0,no,No derivatives,1,"Calibrate the soil simulator (read locally at runtime; ND license, so no modified copies are stored or shared)"
+small,v8shanth/india-crop-yield-prediction,India crop yield by state/season,F9 F15,925 kB,Apache 2.0,no,,4-5,F9 rotation context and F15 yield estimate ranges
+small,KisanVaani/agriculture-qa-english-only,Agriculture Q&A (English),Knowledge base,1.97 MB,Apache 2.0,no,,0,Knowledge base: loaded into ChromaDB by knowledge/ingest.py
+small,ixrbhii/crop-disease-qa,Disease/pest Q&A with chemical and organic treatments,F6 knowledge base,1K-10K rows,CC BY 4.0,no,Mostly apple,0,Knowledge base for F6 'More details': loaded into ChromaDB; dose text flagged (N3)
+small,vinod-anbalagan/indian-agri-advice-multilingual,Indian agri advice in 11 languages,F16,34.2 MB,CC BY 4.0,no,,5,F16 Telugu/Hindi advice text
+small,Jainamshahhh/agriground,Agronomy Q&A (pests inputs weather soil harvest),Knowledge base,126 MB,CC BY-NC-SA 4.0,no,Per-row licenses,0,"Knowledge base, only with --include-nc (non-commercial)"
+small,vancouverevs/adaption-afriadapt-agri-qa,Smallholder advice (East/Southern Africa),Knowledge base,234 MB,Not stated,no,Not India-specific,1,"Knowledge base (pest protection, crop rescue advice), once the owner confirms reuse; tagged as non-India"
+small,AI71ai/agrillm-train-146k,146k agriculture Q&A,Knowledge base,251 MB,Apache 2.0,no,,1,Knowledge base: broad agronomy Q&A (Apache 2.0)
+small,geraldmc/plantdoc-full,PlantDoc real field disease photos,F6,small (~2.6k images),CC BY 4.0,no,,0/3,Camera simulator images (real field photos) and F6 evaluation
+gated,Viharikvs/TFSMAG,Ag time series: prices fertilizer weather soil moisture production insurance,F4 F11 F12 F15,156 MB,Mixed per source,yes,Accept terms on HF page first,4-5,F11/F12/F15 time series (gated)
+gated,judicialmind/CropBench,India district crop yield 1997-2019,F9 F15,80.7 MB,CC BY-NC-SA 4.0,yes,Accept terms on HF page first,5,"F15 district yield ranges (gated, NC)"
+gated,judicialmind/MandiBench,India daily mandi prices 2001-2026 (27.4M rows),F11 F15,1.29 GB,CC BY-NC-SA 4.0,yes,Accept terms on HF page first,4-5,"F11 price history and F15 price ranges (gated, NC)"
+gated,judicialmind/KCC-Pairs,Kisan Call Centre Q&A (4.99M pairs),Knowledge base,3.67 GB,CC BY-NC-SA 4.0,yes,Pesticide doses may be outdated,1,"Knowledge base: Indian farmer questions, only with --include-nc; dose text flagged"
+images,mohanty/PlantVillage,Leaf disease images 14 crops 26 diseases,F6,2.2 GB,CC BY-SA 3.0,no,,0/3,Camera simulator images and F6 model training
+images,Project-AgML/CT_PestNet_crop_pest_classification,Insect pest images 102 classes (IP102),F6 F14,3.19 GB,CC BY 4.0,no,,3/5,F6 insect pest classes and F14
+images,Project-AgML/crop_pest_disease_classification,Pest/disease images 18 classes,F6,8.43 GB,CC BY 4.0,no,,3,F6 extra disease/pest classes
+large,Shiva1567867/AGMARK_Commodity_Pricing_Variety_Wise_Daily_Market_Prices_Data_Commodity_2022_2025,Agmarknet daily prices 2001-2026,F11 F15,7.18 GB,MIT,no,,4,F11 offline fallback for mandi prices
+large,Voxel51/CropAndWeed,Crop and weed detection images,F6,11.6 GB,Custom non-commercial,no,,3,F6 extension: weed detection; hackathon only (custom non-commercial license)

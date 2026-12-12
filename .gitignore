@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Env and secrets (spec N7): never commit real keys
+.env
+.env.*
+!.env.example
+simulator/devices.local.json
+
+# Data: downloaded and processed datasets stay out of git
+/data/*
+!/data/README.md
+!/data/raw/
+!/data/processed/
+/data/raw/*
+/data/processed/*
+!/data/raw/.gitkeep
+!/data/processed/.gitkeep
+backend/uploads/
+
+# Flutter
+mobile/.dart_tool/
+mobile/build/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/ios/Flutter/ephemeral/
+mobile/android/.gradle/
+mobile/android/local.properties
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Real dataset images and labels fetched by simulator/tools/fetch_leaf_images.py
+simulator/sample_images/*/pv_*
+simulator/sample_images/*/pd_*
+simulator/sample_images/labels.csv
+
+# Local folder sync bundle (written by Claude when copying files to your PC)
+.agrisense-sync.zip

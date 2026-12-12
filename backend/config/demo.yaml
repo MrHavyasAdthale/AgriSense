@@ -1,0 +1,10 @@
+# F8 Demo Control Panel scenarios (spec M13). The simulators poll GET /api/demo/state.
+scenarios:
+  dry_spell: {label: Dry spell, target: simulator}            # moisture drops fast
+  high_humidity: {label: High humidity, target: simulator}    # humidity 90%
+  heat_wave: {label: Heat wave, target: simulator}            # temperature rises
+  sensor_fault: {label: Sensor fault, target: simulator}      # invalid values
+  robot_offline: {label: Robot offline, target: simulator}    # robot stops reporting
+  heavy_rain: {label: Heavy rain coming, target: forecast}    # rain injected into the forecast
+  pest_spotted: {label: Pest spotted, target: camera, momentary: true}   # camera sends a diseased leaf
+injected_rain_mm: [0, 90, 45]     # added to today / tomorrow / day after while "heavy_rain" is on

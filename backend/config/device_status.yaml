@@ -1,0 +1,3 @@
+# Device status rules (spec F2, F7).
+online_window_minutes: 30     # device is "online" if a reading arrived within this window
+offline_alert_hours: 6        # used by F7 "sensor offline" alert (Phase 2)

@@ -1,0 +1,228 @@
+{
+  "@@locale": "en",
+  "appTitle": "AgriSense",
+  "tabHome": "Home",
+  "tabPlots": "Plots",
+  "tabScan": "Scan",
+  "tabMarket": "Market",
+  "tabAlerts": "Alerts",
+  "menuProfile": "Profile",
+  "menuLanguage": "Language",
+  "menuDiary": "Farm Diary",
+  "menuSettings": "Settings",
+  "menuDemoPanel": "Demo Control Panel",
+  "menuAbout": "About",
+  "todaysActions": "Today's actions",
+  "quickScanLeaf": "Scan Leaf",
+  "quickAddPlot": "Add Plot",
+  "quickViewPrices": "View Prices",
+  "simulated": "Simulated",
+  "simulatedExplainer": "This data comes from a simulated field robot, not a real sensor.",
+  "plotArea": "{acres} acres ({hectares} ha)",
+  "@plotArea": {
+    "placeholders": {
+      "acres": {
+        "type": "String"
+      },
+      "hectares": {
+        "type": "String"
+      }
+    }
+  },
+  "noCrop": "No crop",
+  "soilMoisture": "Soil moisture",
+  "lastUpdated": "Last updated {time}",
+  "@lastUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "loadError": "Could not reach the AgriSense server.",
+  "retry": "Retry",
+  "noPlots": "No plots yet.",
+  "comingSoon": "Coming in a later phase",
+  "advisoryDisclaimer": "Advisory. Confirm with your local agriculture officer.",
+  "offlineBanner": "Offline. Showing data saved {time}.",
+  "@offlineBanner": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "askFailed": "Could not get an answer. Check the connection and try again.",
+  "aboutText": "AgriSense gives plot-level farm advice from soil sensors, weather and trusted sources. In this demo the field robots are simulated.",
+  "acknowledge": "Mark as seen",
+  "acknowledged": "Seen",
+  "airTemp": "Air temperature",
+  "allPlots": "All plots",
+  "applyTo": "Apply to",
+  "askAboutPlot": "Ask",
+  "askAgriSense": "Ask AgriSense",
+  "askBlocked": "This question cannot be answered.",
+  "askHint": "Ask about crops, pests, soil or water. Answers come with their sources.",
+  "askNotFound": "No trusted source covers this question yet.",
+  "askPlaceholder": "Type your question",
+  "batteryValue": "Battery {pct}%",
+  "@batteryValue": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "cancel": "Cancel",
+  "chooseLanguage": "Choose your language",
+  "dayWater": "Crop uses {etc} mm, rain {rain} mm",
+  "@dayWater": {
+    "placeholders": {
+      "etc": {
+        "type": "String"
+      },
+      "rain": {
+        "type": "String"
+      }
+    }
+  },
+  "days7": "7 days",
+  "demoDisabled": "Demo controls are switched off on this server.",
+  "demoExplainer": "For demos only: these switches change what the simulated robots report.",
+  "demoOtpHint": "Demo: enter {code}",
+  "@demoOtpHint": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "devices": "Devices",
+  "farmName": "Farm name",
+  "getStarted": "Get started",
+  "hours24": "24 h",
+  "hours48": "48 h",
+  "humidity": "Humidity",
+  "humidityValue": "Humidity {pct}%",
+  "@humidityValue": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "irrigateInDays": "{days, plural, =1{Irrigate in 1 day} other{Irrigate in {days} days}}",
+  "@irrigateInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "irrigateToday": "Irrigate today",
+  "irrigationAmount": "Apply {mm} mm (about {litres} litres)",
+  "@irrigationAmount": {
+    "placeholders": {
+      "mm": {
+        "type": "String"
+      },
+      "litres": {
+        "type": "String"
+      }
+    }
+  },
+  "labTest": "Soil lab test",
+  "lastAnswerSaved": "Last answer (saved on this phone)",
+  "listView": "List",
+  "litresValue": "{litres} L",
+  "@litresValue": {
+    "placeholders": {
+      "litres": {
+        "type": "String"
+      }
+    }
+  },
+  "loading": "Loading…",
+  "mapView": "Map",
+  "nextDays": "Next days",
+  "noLabTest": "No lab test yet. Nutrient advice needs one.",
+  "noOpenAlerts": "No open alerts. All plots look fine.",
+  "noReadings": "No sensor readings yet.",
+  "noValidReading": "No valid soil reading",
+  "official": "Official",
+  "onForAllPlots": "On for all plots",
+  "organic": "Organic",
+  "otp": "OTP",
+  "phoneNumber": "Mobile number",
+  "resetDemo": "Reset demo",
+  "robotsRunning": "Robots running",
+  "robotsStopped": "Robots stopped",
+  "save": "Save",
+  "scDrySpell": "Dry spell",
+  "scHeatWave": "Heat wave",
+  "scHeavyRain": "Heavy rain coming",
+  "scHighHumidity": "High humidity",
+  "scPestSpotted": "Pest spotted",
+  "scRobotOffline": "Robot offline",
+  "scSensorFault": "Sensor fault",
+  "scenarios": "Scenarios",
+  "seasons": "Seasons",
+  "seeAll": "See all",
+  "send": "Send",
+  "sendOtp": "Send OTP",
+  "serverAddress": "Server address",
+  "serverHelp": "Example: http://192.168.1.20:8000",
+  "simulatedRain": "Heavy rain added by the Demo Control Panel.",
+  "skipIrrigation": "Skip irrigation",
+  "soilAndWater": "Soil and water source",
+  "soilTemp": "Soil temperature",
+  "sources": "Sources",
+  "sownOn": "Sown {date}",
+  "@sownOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "stageValue": "Stage: {stage}, day {day}",
+  "@stageValue": {
+    "placeholders": {
+      "stage": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "tabAdvice": "Advice",
+  "tabCrops": "Crops",
+  "tabHistory": "History",
+  "tabLive": "Live",
+  "theme": "Theme",
+  "themeDark": "Dark",
+  "themeLight": "Light",
+  "themeSystem": "Phone",
+  "topAlerts": "Alerts",
+  "trigger": "Send",
+  "weatherSource": "Weather: Open-Meteo",
+  "weatherUnavailable": "Weather not available right now.",
+  "welcomeTagline": "Smart advice for every plot",
+  "why": "Why?",
+  "windValue": "Wind {kmh} km/h",
+  "@windValue": {
+    "placeholders": {
+      "kmh": {
+        "type": "String"
+      }
+    }
+  },
+  "wrongOtp": "Wrong OTP",
+  "wxClear": "Clear",
+  "wxCloudy": "Cloudy",
+  "wxFog": "Fog",
+  "wxRain": "Rain",
+  "wxStorm": "Thunderstorm",
+  "yourName": "Your name"
+}

@@ -1,0 +1,8 @@
+# F5 irrigation rules (spec M13).
+forecast_days: 7                 # look-ahead for the day-by-day soil water balance
+rain_min_mm: 2                   # daily rain below this is ignored (wets leaves, not the root zone)
+rain_effectiveness: 0.8          # share of daily rain that reaches the root zone
+rain_skip_days: 2                # if moisture is low now but rain in this many days covers the need, skip
+rain_skip_cover: 0.8             # ... "covers" = effective rain >= this share of the water needed
+default_et0_mm: 5.0              # used when no forecast is cached (typical for South India)
+weather_max_age_hours: 24        # older cached forecasts are ignored
